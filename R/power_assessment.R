@@ -16,31 +16,39 @@
 #' @param threads Number of threads.
 #' @param timeout Per-run timeout in seconds.
 #' @return Data frame with columns: K, lnL, df, AIC, AICc, BIC.
-fit_all_K <- function(alignment, K_values, base_model = "GTR",
-                      mix_type = "+R", fixed_tree = "NJ", outdir = tempdir(),
-                      label_prefix = "", iqtree_bin = find_iqtree(),
-                      threads = "1", timeout = Inf) {
+fit_all_K <- function(
+  alignment,
+  K_values,
+  base_model = "GTR",
+  mix_type = "+R",
+  fixed_tree = "NJ",
+  outdir = tempdir(),
+  label_prefix = "",
+  iqtree_bin = find_iqtree(),
+  threads = "1",
+  timeout = Inf
+) {
   results <- lapply(K_values, function(K) {
     label <- paste0(label_prefix, "K", K)
-    fit   <- fit_model(
-      alignment  = alignment,
-      K          = K,
+    fit <- fit_model(
+      alignment = alignment,
+      K = K,
       base_model = base_model,
-      mix_type   = mix_type,
+      mix_type = mix_type,
       fixed_tree = fixed_tree,
-      outdir     = outdir,
-      label      = label,
+      outdir = outdir,
+      label = label,
       iqtree_bin = iqtree_bin,
-      threads    = threads,
-      timeout    = timeout
+      threads = threads,
+      timeout = timeout
     )
     data.frame(
-      K    = fit$K,
-      lnL  = fit$lnL,
-      df   = fit$df,
-      AIC  = fit$AIC,
+      K = fit$K,
+      lnL = fit$lnL,
+      df = fit$df,
+      AIC = fit$AIC,
       AICc = fit$AICc,
-      BIC  = fit$BIC,
+      BIC = fit$BIC,
       stringsAsFactors = FALSE
     )
   })
@@ -74,27 +82,36 @@ fit_all_K <- function(alignment, K_values, base_model = "GTR",
 #'       BIC}
 #'     \item{power}{Proportion of replicates that select K_best under `ic`}
 #'   }
-assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
-                         base_model = "GTR", mix_type = "+R",
-                         fixed_tree = "NJ", outdir = tempdir(),
-                         iqtree_bin = find_iqtree(), threads = "1",
-                         n_cores = 1, timeout = Inf) {
+assess_power <- function(
+  sim_files,
+  K_values,
+  K_best,
+  ic = "BIC",
+  base_model = "GTR",
+  mix_type = "+R",
+  fixed_tree = "NJ",
+  outdir = tempdir(),
+  iqtree_bin = find_iqtree(),
+  threads = "1",
+  n_cores = 1,
+  timeout = Inf
+) {
   sim_outdir <- file.path(outdir, "sim_fits")
   dir.create(sim_outdir, showWarnings = FALSE, recursive = TRUE)
 
   run_one <- function(b) {
     label_prefix <- paste0("sim", pad_int(b), "_")
     tbl <- fit_all_K(
-      alignment    = sim_files[b],
-      K_values     = K_values,
-      base_model   = base_model,
-      mix_type     = mix_type,
-      fixed_tree   = fixed_tree,
-      outdir       = sim_outdir,
+      alignment = sim_files[b],
+      K_values = K_values,
+      base_model = base_model,
+      mix_type = mix_type,
+      fixed_tree = fixed_tree,
+      outdir = sim_outdir,
       label_prefix = label_prefix,
-      iqtree_bin   = iqtree_bin,
-      threads      = threads,
-      timeout      = timeout
+      iqtree_bin = iqtree_bin,
+      threads = threads,
+      timeout = timeout
     )
     tbl$replicate <- b
     tbl
@@ -102,7 +119,9 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
   run_one_safe <- function(b) tryCatch(run_one(b), error = function(e) e)
 
   sim_results <- run_parallel(
-    seq_along(sim_files), run_one_safe, n_cores = n_cores
+    seq_along(sim_files),
+    run_one_safe,
+    n_cores = n_cores
   )
 
   # failed replicates come back as error conditions; drop them (with a warning)
@@ -112,9 +131,14 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
   if (any(failed)) {
     idx <- which(failed)
     warning(
-      "Bootstrap refit(s) failed for ", sum(failed), "/", length(failed),
-      " replicate(s) (dropped): ", paste(idx, collapse = ", "),
-      "\nFirst error: ", conditionMessage(sim_results[[idx[1]]])
+      "Bootstrap refit(s) failed for ",
+      sum(failed),
+      "/",
+      length(failed),
+      " replicate(s) (dropped): ",
+      paste(idx, collapse = ", "),
+      "\nFirst error: ",
+      conditionMessage(sim_results[[idx[1]]])
     )
   }
   sim_results <- sim_results[!failed]
@@ -126,7 +150,8 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
 
   # For each replicate, which K minimises the chosen IC?
   best_per_rep <- tapply(
-    sim_ic[[ic]], sim_ic$replicate,
+    sim_ic[[ic]],
+    sim_ic$replicate,
     function(x) K_values[which.min(x)]
   )
   power <- mean(best_per_rep == K_best)
@@ -155,29 +180,40 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
 #' @param n_cores Number of cores for parallel replicates.
 #' @param timeout Per-run timeout in seconds.
 #' @return List with `sim_ic` (data frame) and `power` (numeric).
-assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
-                              base_model, rate_model, tree_files,
-                              unlinked = FALSE, fixed_tree = "NJ",
-                              outdir, iqtree_bin, threads,
-                              n_cores = 1, timeout = Inf) {
+assess_mast_power <- function(
+  sim_files,
+  K_values,
+  K_best,
+  ic = "BIC",
+  base_model,
+  rate_model,
+  tree_files,
+  unlinked = FALSE,
+  fixed_tree = "NJ",
+  outdir,
+  iqtree_bin,
+  threads,
+  n_cores = 1,
+  timeout = Inf
+) {
   sim_outdir <- file.path(outdir, "mast_sim_fits")
   dir.create(sim_outdir, showWarnings = FALSE, recursive = TRUE)
 
   run_one <- function(b) {
     label_prefix <- paste0("sim", pad_int(b), "_")
     tbl <- fit_mast_all_K(
-      alignment    = sim_files[b],
-      K_values     = K_values,
-      base_model   = base_model,
-      rate_model   = rate_model,
-      tree_files   = tree_files,
-      unlinked     = unlinked,
-      fixed_tree   = fixed_tree,
-      outdir       = sim_outdir,
+      alignment = sim_files[b],
+      K_values = K_values,
+      base_model = base_model,
+      rate_model = rate_model,
+      tree_files = tree_files,
+      unlinked = unlinked,
+      fixed_tree = fixed_tree,
+      outdir = sim_outdir,
       label_prefix = label_prefix,
-      iqtree_bin   = iqtree_bin,
-      threads      = threads,
-      timeout      = timeout
+      iqtree_bin = iqtree_bin,
+      threads = threads,
+      timeout = timeout
     )
     tbl$replicate <- b
     tbl
@@ -185,7 +221,9 @@ assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
   run_one_safe <- function(b) tryCatch(run_one(b), error = function(e) e)
 
   sim_results <- run_parallel(
-    seq_along(sim_files), run_one_safe, n_cores = n_cores
+    seq_along(sim_files),
+    run_one_safe,
+    n_cores = n_cores
   )
 
   # Drop failed replicates (with a warning) rather than aborting the whole
@@ -194,9 +232,14 @@ assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
   if (any(failed)) {
     idx <- which(failed)
     warning(
-      "MAST bootstrap refit(s) failed for ", sum(failed), "/", length(failed),
-      " replicate(s) (dropped): ", paste(idx, collapse = ", "),
-      "\nFirst error: ", conditionMessage(sim_results[[idx[1]]])
+      "MAST bootstrap refit(s) failed for ",
+      sum(failed),
+      "/",
+      length(failed),
+      " replicate(s) (dropped): ",
+      paste(idx, collapse = ", "),
+      "\nFirst error: ",
+      conditionMessage(sim_results[[idx[1]]])
     )
   }
   sim_results <- sim_results[!failed]
@@ -207,7 +250,8 @@ assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
   sim_ic <- do.call(rbind, sim_results)
 
   best_per_rep <- tapply(
-    sim_ic[[ic]], sim_ic$replicate,
+    sim_ic[[ic]],
+    sim_ic$replicate,
     function(x) K_values[which.min(x)]
   )
   power <- mean(best_per_rep == K_best)
@@ -238,11 +282,15 @@ compute_power_all_ic <- function(empirical_ic, sim_ic, K_values) {
       return(list(K_best = K_best, power = NA_real_, n_rep = 0L))
     }
     best_per_rep <- tapply(
-      sim_ic[[crit]], sim_ic$replicate,
+      sim_ic[[crit]],
+      sim_ic$replicate,
       function(x) K_values[which.min(x)]
     )
-    list(K_best = K_best, power = mean(best_per_rep == K_best),
-         n_rep = length(best_per_rep))
+    list(
+      K_best = K_best,
+      power = mean(best_per_rep == K_best),
+      n_rep = length(best_per_rep)
+    )
   })
   result
 }

@@ -20,25 +20,48 @@
 #' @param threads Number of threads (default `"1"`).
 #' @param timeout Seconds before the run is killed (default 7200).
 #' @return Character vector of length B giving paths to the simulated files.
-simulate_alignments <- function(fit_result, alignment, n_sites, B = 1000,
-                                outdir = tempdir(), seed = 1,
-                                iqtree_bin = find_iqtree(),
-                                threads = "1", timeout = 7200) {
-  sim_dir    <- file.path(outdir, "simulations")
+simulate_alignments <- function(
+  fit_result,
+  alignment,
+  n_sites,
+  B = 1000,
+  outdir = tempdir(),
+  seed = 1,
+  iqtree_bin = find_iqtree(),
+  threads = "1",
+  timeout = 7200
+) {
+  sim_dir <- file.path(outdir, "simulations")
   dir.create(sim_dir, showWarnings = FALSE, recursive = TRUE)
   sim_prefix <- file.path(sim_dir, "sim")
 
   alisim_string <- parse_alisim_string(fit_result$iqtree_file)
 
   if (!is.null(alisim_string)) {
-    message("Using AliSim command from ALISIM COMMAND section of .iqtree report.")
+    message(
+      "Using AliSim command from ALISIM COMMAND section of .iqtree report."
+    )
     args <- build_args_from_alisim_string(
-      alisim_string, sim_prefix, alignment, B, seed, n_sites, threads
+      alisim_string,
+      sim_prefix,
+      alignment,
+      B,
+      seed,
+      n_sites,
+      threads
     )
   } else {
-    message("ALISIM COMMAND section not found; constructing from fit parameters.")
+    message(
+      "ALISIM COMMAND section not found; constructing from fit parameters."
+    )
     args <- build_alisim_args(
-      fit_result, alignment, sim_prefix, n_sites, B, seed, threads
+      fit_result,
+      alignment,
+      sim_prefix,
+      n_sites,
+      B,
+      seed,
+      threads
     )
   }
 
@@ -47,15 +70,21 @@ simulate_alignments <- function(fit_result, alignment, n_sites, B = 1000,
   # AliSim writes files as sim_1.phy, sim_2.phy etc. (or .fa / .fasta)
   sim_files <- sort(list.files(
     sim_dir,
-    pattern     = "^sim_[0-9]+\\.(phy|fa|fasta)$",
-    full.names  = TRUE
+    pattern = "^sim_[0-9]+\\.(phy|fa|fasta)$",
+    full.names = TRUE
   ))
 
   if (length(sim_files) == 0) {
     stop("AliSim produced no output files in: ", sim_dir)
   }
   if (length(sim_files) != B) {
-    warning("Expected ", B, " simulated files but found ", length(sim_files), ".")
+    warning(
+      "Expected ",
+      B,
+      " simulated files but found ",
+      length(sim_files),
+      "."
+    )
   }
 
   sim_files
@@ -64,43 +93,68 @@ simulate_alignments <- function(fit_result, alignment, n_sites, B = 1000,
 # Build AliSim args from the plain command in the .iqtree ALISIM COMMAND
 # section, replacing the prefix with sim_prefix and appending -s alignment
 # for gap mimicking.
-build_args_from_alisim_string <- function(alisim_string, sim_prefix, alignment,
-                                          B, seed, n_sites, threads) {
+build_args_from_alisim_string <- function(
+  alisim_string,
+  sim_prefix,
+  alignment,
+  B,
+  seed,
+  n_sites,
+  threads
+) {
   # Tokenise respecting double-quoted strings (e.g. the -m model string).
   # processx passes arguments directly to the binary without a shell, so
   # quotes must be stripped rather than preserved.
   tokens <- tokenise_command(alisim_string)
 
   # Drop binary name if present
-  if (grepl("^iqtree", tokens[1], ignore.case = TRUE)) tokens <- tokens[-1]
+  if (grepl("^iqtree", tokens[1], ignore.case = TRUE)) {
+    tokens <- tokens[-1]
+  }
 
   # Replace --alisim value (simulated_MSA) with our output prefix
-  tokens <- replace_or_append(tokens, "--alisim",          sim_prefix)
-  tokens <- replace_or_append(tokens, "--num-alignments",  as.character(B))
-  tokens <- replace_or_append(tokens, "--seed",            as.character(seed))
-  tokens <- replace_or_append(tokens, "--length",          as.character(n_sites))
-  tokens <- replace_or_append(tokens, "-T",                as.character(threads))
-  tokens <- replace_or_append(tokens, "--redo",            NULL, flag_only = TRUE)
+  tokens <- replace_or_append(tokens, "--alisim", sim_prefix)
+  tokens <- replace_or_append(tokens, "--num-alignments", as.character(B))
+  tokens <- replace_or_append(tokens, "--seed", as.character(seed))
+  tokens <- replace_or_append(tokens, "--length", as.character(n_sites))
+  tokens <- replace_or_append(tokens, "-T", as.character(threads))
+  tokens <- replace_or_append(tokens, "--redo", NULL, flag_only = TRUE)
 
   # Add the original alignment for gap mimicking (-s)
-  tokens <- replace_or_append(tokens, "-s",                alignment)
+  tokens <- replace_or_append(tokens, "-s", alignment)
 
   tokens
 }
 
 # Build AliSim args from scratch when no ALISIM COMMAND section is found.
-build_alisim_args <- function(fit_result, alignment, sim_prefix, n_sites, B,
-                              seed, threads) {
+build_alisim_args <- function(
+  fit_result,
+  alignment,
+  sim_prefix,
+  n_sites,
+  B,
+  seed,
+  threads
+) {
   c(
-    "--alisim",         sim_prefix,
-    "-m",               fit_result$model_string,
-    "-t",               fit_result$treefile,
-    "-s",               alignment,
-    "--length",         as.character(n_sites),
-    "--num-alignments", as.character(B),
-    "--site-rate",      "SAMPLING",
-    "--seed",           as.character(seed),
-    "-T",               as.character(threads),
+    "--alisim",
+    sim_prefix,
+    "-m",
+    fit_result$model_string,
+    "-t",
+    fit_result$treefile,
+    "-s",
+    alignment,
+    "--length",
+    as.character(n_sites),
+    "--num-alignments",
+    as.character(B),
+    "--site-rate",
+    "SAMPLING",
+    "--seed",
+    as.character(seed),
+    "-T",
+    as.character(threads),
     "--redo"
   )
 }
@@ -109,24 +163,26 @@ build_alisim_args <- function(fit_result, alignment, sim_prefix, n_sites, B,
 # Quoted tokens have their surrounding double quotes stripped so that
 # processx can pass them directly to the binary without shell interpretation.
 tokenise_command <- function(s) {
-  tokens  <- character(0)
+  tokens <- character(0)
   current <- ""
   in_quote <- FALSE
   chars <- strsplit(trimws(s), "")[[1]]
 
   for (ch in chars) {
     if (ch == '"') {
-      in_quote <- !in_quote   # toggle; do not append the quote character
+      in_quote <- !in_quote # toggle; do not append the quote character
     } else if (ch == " " && !in_quote) {
       if (nzchar(current)) {
-        tokens  <- c(tokens, current)
+        tokens <- c(tokens, current)
         current <- ""
       }
     } else {
       current <- paste0(current, ch)
     }
   }
-  if (nzchar(current)) tokens <- c(tokens, current)
+  if (nzchar(current)) {
+    tokens <- c(tokens, current)
+  }
   tokens
 }
 
@@ -170,32 +226,45 @@ replace_or_append <- function(tokens, flag, value, flag_only = FALSE) {
 #' @param timeout AliSim timeout in seconds.
 #' @return Character vector of length B giving paths to the combined simulated
 #'   alignment files.
-simulate_mast_alignments <- function(mast_result, base_model, n_sites, B,
-                                     seed, outdir, iqtree_bin, threads,
-                                     timeout = 7200) {
+simulate_mast_alignments <- function(
+  mast_result,
+  base_model,
+  n_sites,
+  B,
+  seed,
+  outdir,
+  iqtree_bin,
+  threads,
+  timeout = 7200
+) {
   sim_dir <- file.path(outdir, "mast_simulations")
   dir.create(sim_dir, showWarnings = FALSE, recursive = TRUE)
 
   weights <- mast_result$tree_weights
-  K       <- length(weights)
+  K <- length(weights)
 
   # Deterministic per-class site counts (proportional to weights)
   n_per_class <- round(weights * n_sites)
-  residual    <- n_sites - sum(n_per_class)
+  residual <- n_sites - sum(n_per_class)
   if (residual != 0) {
     n_per_class[which.max(n_per_class)] <-
       n_per_class[which.max(n_per_class)] + residual
   }
 
   # Parse shared model parameters and build AliSim model string
-  params    <- parse_mast_model_params(mast_result$iqtree_file)
+  params <- parse_mast_model_params(mast_result$iqtree_file)
   model_str <- build_alisim_model_string(base_model, params)
 
   # Per-class trees from the MAST treefile (one tree per line)
   all_trees <- readLines(mast_result$treefile)
   if (length(all_trees) != K) {
-    stop("MAST treefile has ", length(all_trees),
-         " trees but tree_weights has ", K, " entries.")
+    stop(
+      "MAST treefile has ",
+      length(all_trees),
+      " trees but tree_weights has ",
+      K,
+      " entries."
+    )
   }
 
   # --- Run AliSim once per class (each producing B alignments) ---------------
@@ -209,17 +278,31 @@ simulate_mast_alignments <- function(mast_result, base_model, n_sites, B,
 
     sim_prefix <- file.path(class_dir, "sim")
     args <- c(
-      "--alisim",         sim_prefix,
-      "-m",               model_str,
-      "-t",               tree_file,
-      "--length",         as.character(n_per_class[k]),
-      "--num-alignments", as.character(B),
-      "--seed",           as.character(seed + k),
-      "-T",               threads,
+      "--alisim",
+      sim_prefix,
+      "-m",
+      model_str,
+      "-t",
+      tree_file,
+      "--length",
+      as.character(n_per_class[k]),
+      "--num-alignments",
+      as.character(B),
+      "--seed",
+      as.character(seed + k),
+      "-T",
+      threads,
       "--redo"
     )
-    message("  Simulating ", n_per_class[k], " sites for tree class ", k,
-            " (weight ", round(weights[k], 4), ") ...")
+    message(
+      "  Simulating ",
+      n_per_class[k],
+      " sites for tree class ",
+      k,
+      " (weight ",
+      round(weights[k], 4),
+      ") ..."
+    )
     run_iqtree(iqtree_bin, args, timeout = timeout)
     class_dirs[k] <- class_dir
   }
@@ -233,15 +316,20 @@ simulate_mast_alignments <- function(mast_result, base_model, n_sites, B,
     class_alns <- lapply(seq_len(K), function(k) {
       # AliSim writes sim_1.phy, sim_2.phy, etc.
       f <- file.path(class_dirs[k], paste0("sim_", b, ".phy"))
-      if (!file.exists(f)) f <- file.path(class_dirs[k], paste0("sim_", b, ".fa"))
-      if (!file.exists(f)) stop("Missing simulated file for class ", k,
-                                ", replicate ", b, ": ", f)
+      if (!file.exists(f)) {
+        f <- file.path(class_dirs[k], paste0("sim_", b, ".fa"))
+      }
+      if (!file.exists(f)) {
+        stop("Missing simulated file for class ", k, ", replicate ", b, ": ", f)
+      }
       read_alignment(f)
     })
 
     combined <- concatenate_alignments(class_alns)
-    combined_files[b] <- file.path(combined_dir,
-                                   paste0("sim_", pad_int(b), ".phy"))
+    combined_files[b] <- file.path(
+      combined_dir,
+      paste0("sim_", pad_int(b), ".phy")
+    )
     write_phylip(combined, combined_files[b])
   }
 

@@ -11,16 +11,18 @@ parse_iqtree_report <- function(iqtree_file) {
 
   extract <- function(pattern) {
     hit <- grep(pattern, lines, value = TRUE)
-    if (length(hit) == 0) return(NA_real_)
+    if (length(hit) == 0) {
+      return(NA_real_)
+    }
     as.numeric(sub(paste0(".*", pattern, "\\s*([0-9eE.+-]+).*"), "\\1", hit[1]))
   }
 
   list(
-    lnL  = extract("Log-likelihood of the tree:"),
-    df   = extract("Number of free parameters.*:"),
-    AIC  = extract("Akaike information criterion \\(AIC\\) score:"),
+    lnL = extract("Log-likelihood of the tree:"),
+    df = extract("Number of free parameters.*:"),
+    AIC = extract("Akaike information criterion \\(AIC\\) score:"),
     AICc = extract("Corrected Akaike information criterion \\(AICc\\) score:"),
-    BIC  = extract("Bayesian information criterion \\(BIC\\) score:")
+    BIC = extract("Bayesian information criterion \\(BIC\\) score:")
   )
 }
 
@@ -37,23 +39,33 @@ parse_iqtree_report <- function(iqtree_file) {
 #' @return Character string of the plain AliSim argument line, or NULL if the
 #'   section is not found (caller falls back to constructing the command).
 parse_alisim_string <- function(iqtree_file) {
-  if (!file.exists(iqtree_file)) return(NULL)
+  if (!file.exists(iqtree_file)) {
+    return(NULL)
+  }
 
   lines <- readLines(iqtree_file)
 
   section_idx <- grep("^ALISIM COMMAND", lines)
-  if (length(section_idx) == 0) return(NULL)
+  if (length(section_idx) == 0) {
+    return(NULL)
+  }
 
   after <- lines[seq(section_idx[1] + 1, length(lines))]
 
   # The plain command starts directly with "--alisim simulated_MSA ..."
   # (no binary prefix) and carries the full -m and -t specification.
   target_idx <- grep("^--alisim\\s+simulated", after)
-  if (length(target_idx) == 0) target_idx <- grep("^--alisim", after)
-  if (length(target_idx) == 0) return(NULL)
+  if (length(target_idx) == 0) {
+    target_idx <- grep("^--alisim", after)
+  }
+  if (length(target_idx) == 0) {
+    return(NULL)
+  }
 
   raw <- trimws(after[target_idx[1]])
-  if (!nzchar(raw)) return(NULL)
+  if (!nzchar(raw)) {
+    return(NULL)
+  }
   raw
 }
 
@@ -67,7 +79,9 @@ parse_alisim_string <- function(iqtree_file) {
 parse_tree_weights <- function(iqtree_file) {
   lines <- readLines(iqtree_file)
   hit <- grep("^Tree weights:", lines, value = TRUE)
-  if (length(hit) == 0) return(NULL)
+  if (length(hit) == 0) {
+    return(NULL)
+  }
   wstr <- sub("Tree weights:\\s*", "", hit[1])
   as.numeric(strsplit(wstr, ",\\s*")[[1]])
 }
@@ -92,13 +106,17 @@ parse_mast_model_params <- function(iqtree_file) {
   lines <- readLines(iqtree_file)
 
   # --- Exchangeability parameters ---
-  rate_names  <- c("A-C", "A-G", "A-T", "C-G", "C-T", "G-T")
+  rate_names <- c("A-C", "A-G", "A-T", "C-G", "C-T", "G-T")
   rate_params <- numeric(6)
   for (i in seq_along(rate_names)) {
     pat <- paste0("^\\s*", rate_names[i], ":\\s+([0-9.eE+-]+)")
     hit <- grep(pat, lines, value = TRUE)
-    if (length(hit) > 0)
-      rate_params[i] <- as.numeric(regmatches(hit[1], regexpr("[0-9.eE+-]+$", hit[1])))
+    if (length(hit) > 0) {
+      rate_params[i] <- as.numeric(regmatches(
+        hit[1],
+        regexpr("[0-9.eE+-]+$", hit[1])
+      ))
+    }
   }
 
   # --- State frequencies ---
@@ -107,8 +125,9 @@ parse_mast_model_params <- function(iqtree_file) {
   for (i in seq_along(freq_labels)) {
     pat <- paste0("^\\s*", freq_labels[i], "\\s*=\\s*([0-9.eE+-]+)")
     hit <- grep(pat, lines, value = TRUE)
-    if (length(hit) > 0)
+    if (length(hit) > 0) {
       freqs[i] <- as.numeric(sub(".*=\\s*", "", hit[1]))
+    }
   }
 
   # --- Rate heterogeneity categories ---
@@ -116,8 +135,10 @@ parse_mast_model_params <- function(iqtree_file) {
   prop_line <- grep("^Site proportion and rates:", lines, value = TRUE)
   rate_cats <- NULL
   if (length(prop_line) > 0) {
-    pairs <- regmatches(prop_line[1],
-                        gregexpr("\\([0-9.eE+-]+,[0-9.eE+-]+\\)", prop_line[1]))[[1]]
+    pairs <- regmatches(
+      prop_line[1],
+      gregexpr("\\([0-9.eE+-]+,[0-9.eE+-]+\\)", prop_line[1])
+    )[[1]]
     rate_cats <- lapply(pairs, function(p) {
       nums <- as.numeric(strsplit(gsub("[()]", "", p), ",")[[1]])
       list(proportion = nums[1], rate = nums[2])
@@ -141,9 +162,13 @@ build_alisim_model_string <- function(base_model, params) {
 
   if (!is.null(params$rate_cats) && length(params$rate_cats) > 0) {
     K <- length(params$rate_cats)
-    cat_strs <- vapply(params$rate_cats, function(cc) {
-      paste(cc$proportion, cc$rate, sep = "/")
-    }, character(1))
+    cat_strs <- vapply(
+      params$rate_cats,
+      function(cc) {
+        paste(cc$proportion, cc$rate, sep = "/")
+      },
+      character(1)
+    )
     ms <- paste0(ms, "+R", K, "{", paste(cat_strs, collapse = "/"), "}")
   }
   ms
