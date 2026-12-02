@@ -1,0 +1,24 @@
+# Formatting only: Air for R, Prettier for Markdown and JSON.
+# Locally: `pre-commit install`, then hooks run on every commit;
+# `pre-commit run --all-files` formats everything.
+
+# Settings for pre-commit.ci, which runs the same hooks on pull requests and
+# pushes its fixes. Inactive until the repository owner installs its GitHub App.
+ci:
+  autoupdate_commit_msg: "chore: update pre-commit hooks"
+  autofix_commit_msg: "style: pre-commit fixes"
+
+repos:
+  # Same formatter as format-on-save in the Air VS Code extension. Keep `rev`
+  # in step with the extension's bundled Air (`air --version`).
+  - repo: https://github.com/posit-dev/air-pre-commit
+    rev: 0.13.0
+    hooks:
+      - id: air-format
+
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: "v3.10.1"
+    hooks:
+      - id: prettier
+        types_or: [markdown, json]
+        args: [--prose-wrap=always, --print-width=120]
