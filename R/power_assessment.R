@@ -174,6 +174,8 @@ assess_power <- function(
 #'   `build_mast_tree_files()`).
 #' @param unlinked Logical; if TRUE, use MIX syntax for unlinked per-tree
 #'   substitution parameters.
+#' @param fixed_tree Tree handling for the K = 1 single-tree refits: `"NJ"`,
+#'   a file path, or `NULL` (heuristic search). Default `"NJ"`.
 #' @param outdir Output directory.
 #' @param iqtree_bin Path to IQ-TREE.
 #' @param threads Number of threads.

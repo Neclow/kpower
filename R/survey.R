@@ -31,6 +31,10 @@
 #'   (default `"BIC"`).
 #' @param fixed_tree Tree handling for rate/GHOST models (default `"NJ"`).
 #'   Ignored for `+T`/`*T`.
+#' @param fast_trees Logical; used by `+T` and `*T` only. If `TRUE`, each
+#'   window tree is inferred under GTR+R with IQ-TREE's fast search
+#'   (`--fast`) instead of ModelFinder (`-m MFP`) with a full tree search.
+#'   Default `FALSE`.
 #' @param B Integer number of parametric bootstrap replicates per family
 #'   (default 100).
 #' @param seed Integer random seed for the AliSim simulations (default 1).

@@ -35,6 +35,9 @@ split_alignment_windows <- function(alignment, K, outdir) {
 #' @param iqtree_bin Path to IQ-TREE executable.
 #' @param threads Number of threads.
 #' @param timeout Per-window timeout in seconds.
+#' @param fast_trees Logical; if `TRUE`, infer each window tree under GTR+R
+#'   with IQ-TREE's fast search (`--fast`) instead of ModelFinder
+#'   (`-m MFP`) with a full tree search. Default `FALSE`.
 #' @return List of per-window results, each with: window, treefile, iqtree_file,
 #'   best_model, tree (Newick string).
 estimate_window_trees <- function(
