@@ -2,7 +2,9 @@
 
 #' Find the IQ-TREE executable
 #'
-#' Searches PATH and then the user option `kpower.iqtree_path`.
+#' Checks the user option `kpower.iqtree_path` first, then searches PATH for
+#' `iqtree3`, `iqtree2` and `iqtree`, in that order. IQ-TREE 3 is recommended;
+#' IQ-TREE 2 (>= 2.2.0) is also supported.
 #'
 #' @return Path to the IQ-TREE binary as a character string.
 #' @export
@@ -18,15 +20,16 @@ find_iqtree <- function() {
   }
 
   stop(
-    "IQ-TREE executable not found. Install IQ-TREE and ensure it is on PATH, ",
-    "or set options(kpower.iqtree_path = '/path/to/iqtree2')."
+    "IQ-TREE executable not found. Install IQ-TREE 3 (recommended) or ",
+    "IQ-TREE 2 (>= 2.2.0) and ensure it is on PATH, ",
+    "or set options(kpower.iqtree_path = '/path/to/iqtree3')."
   )
 }
 
 #' Check the IQ-TREE installation and report its version
 #'
-#' Calls `iqtree2 --version` and prints the version string. Useful for
-#' verifying the installation before running a full analysis.
+#' Calls the IQ-TREE binary with `--version` and prints the version string.
+#' Useful for verifying the installation before running a full analysis.
 #'
 #' @param iqtree_bin Path to the IQ-TREE executable (auto-detected if NULL).
 #' @return Invisibly, the version string.

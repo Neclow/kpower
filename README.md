@@ -25,8 +25,9 @@ criteria (AIC, BIC, AICc) as the criterion.
 ## Requirements
 
 - R (>= 4.1.0)
-- [IQ-TREE2](http://www.iqtree.org) (>= 2.2.0) installed and available on
-  PATH, or pointed to via `options(kpower.iqtree_path = "/path/to/iqtree2")`
+- [IQ-TREE](http://www.iqtree.org) installed and available on PATH, or
+  pointed to via `options(kpower.iqtree_path = "/path/to/iqtree3")`.
+  IQ-TREE 3 is recommended; IQ-TREE 2 (>= 2.2.0) is also supported.
 
 ## Installation
 
@@ -139,7 +140,7 @@ result <- kpower("alignment.fasta", K_max = 4, ic = "AIC")
 
 # Specify IQ-TREE path explicitly
 result <- kpower("alignment.fasta", K_max = 4,
-                 iqtree_bin = "/usr/local/bin/iqtree2")
+                 iqtree_bin = "/usr/local/bin/iqtree3")
 
 # Parallelise bootstrap refits across 4 cores
 result <- kpower("alignment.fasta", K_max = 4, B = 500, n_cores = 4)
@@ -159,7 +160,11 @@ If you use kpower in published work, please cite:
 > Duchene et al. (in prep). kpower: assessing alignment power to discriminate
 > phylogenetic mixture model categories via parametric bootstrap.
 
-and the IQ-TREE paper:
+and the IQ-TREE paper for the version you ran:
+
+> Wong TKF et al. (2026). IQ-TREE 3: phylogenomic inference software using
+> complex evolutionary models. *Molecular Biology and Evolution*, 43(5):
+> msag117. <https://doi.org/10.1093/molbev/msag117>
 
 > Minh BQ et al. (2020). IQ-TREE 2: New models and methods for phylogenetic
 > inference. *Molecular Biology and Evolution*, 37(5): 1530–1534.

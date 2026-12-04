@@ -13,7 +13,8 @@ Description: Assesses the statistical power of an alignment to discriminate
     criterion profiles to those from the empirical data. Output includes an
     empirical power estimate and a publication-ready figure.
 License: MIT + file LICENSE
-SystemRequirements: IQ-TREE2 (>= 2.2.0) <http://www.iqtree.org>
+SystemRequirements: IQ-TREE 3 (recommended) or IQ-TREE 2 (>= 2.2.0)
+    <http://www.iqtree.org>
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3

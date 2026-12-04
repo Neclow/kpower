@@ -398,6 +398,7 @@ For MAST runs, additionally:
 - Susko et al. (2023) — AIC/BIC unreliable for mixture model selection
 - Banos, Susko & Roger (2024) — consistency of mixture model estimation
 - Wong et al. (2024) — MixtureFinder (nearest precedent tool)
+- Wong et al. (2026) — IQ-TREE 3
 - Minh et al. (2020) — IQ-TREE 2 and AliSim
 - Crotty et al. (2020) — GHOST heterotachy model
 - Woodhams et al. (2024) — MAST tree-mixture model
