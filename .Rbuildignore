@@ -1,3 +1,4 @@
+^\.github$
 ^\.claude$
 ^.*\.Rproj$
 ^\.Rproj\.user$

@@ -1,0 +1,55 @@
+# Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
+# Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
+#
+# Checks that the package installs, loads and passes R CMD check on every R
+# version it claims to support: the declared minimum (DESCRIPTION, R >= 4.1.0)
+# up to R-devel. IQ-TREE is not installed here, so nothing that runs it is
+# exercised.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+name: R-CMD-check.yaml
+
+permissions: read-all
+
+jobs:
+  R-CMD-check:
+    runs-on: ubuntu-latest
+
+    name: R ${{ matrix.r }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep the first entry equal to `Depends: R (>= ...)` in DESCRIPTION.
+        r: ["4.1", "oldrel-1", "release", "devel"]
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck, any::roxygen2
+          needs: check
+
+      # man/*.Rd is git-ignored, so build the help pages before checking.
+      - name: Document
+        run: roxygen2::roxygenise()
+        shell: Rscript {0}
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          build_args: 'c("--no-manual")'
+          args: 'c("--no-manual")'
