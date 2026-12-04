@@ -40,6 +40,9 @@ Default: \code{c("+R", "*R", "+H", "*H", "+T", "*T")}.}
 \item{fixed_tree}{Tree handling for rate/GHOST models (default \code{"NJ"}).
 Ignored for \code{+T}/\verb{*T}.}
 
+\item{fast_trees}{Logical, \code{+T}/\verb{*T} only; default \code{FALSE}. If \code{TRUE},
+estimate the window candidate trees with a fast search. See \code{\link[=kpower]{kpower()}}.}
+
 \item{B}{Integer number of parametric bootstrap replicates per family
 (default 100).}
 

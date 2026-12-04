@@ -21,6 +21,9 @@
 #' @param fixed_tree Tree handling: `"NJ"` (per-K BioNJ, default), a path to
 #'   a fixed tree file, or `NULL` (full heuristic search). Ignored when
 #'   `mix_type = "+T"` (MAST derives trees from alignment windows).
+#' @param fast_trees Logical, `+T`/`*T` only; default `FALSE`. If `TRUE`,
+#'   estimate the window candidate trees under `GTR+R` with IQ-TREE's `--fast`
+#'   search instead of ModelFinder (`-m MFP`) with a full tree search.
 #' @param B Integer number of parametric bootstrap replicates (default 1000).
 #' @param seed Integer random seed for the AliSim simulations (default 1).
 #'   Model-fitting runs are seeded separately and deterministically, from
