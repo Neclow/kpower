@@ -85,6 +85,12 @@ build_args_from_alisim_string <- function(alisim_string, sim_prefix, alignment,
   # Add the original alignment for gap mimicking (-s)
   tokens <- replace_or_append(tokens, "-s",                alignment)
 
+  # --site-rate defaults to MEAN, which hands each site its shrunken posterior
+  # mean rate from -s rather than drawing from the fitted rate distribution.
+  # That under-produces constant sites, so replicates are harder to fit than the
+  # empirical alignment and the bootstrap is no longer a valid null.
+  tokens <- replace_or_append(tokens, "--site-rate",       "SAMPLING")
+
   tokens
 }
 
@@ -151,12 +157,51 @@ replace_or_append <- function(tokens, flag, value, flag_only = FALSE) {
 # MAST simulation: per-class AliSim + concatenation
 # ---------------------------------------------------------------------------
 
+#' Copy an alignment's gap pattern onto a simulated alignment
+#'
+#' AliSim's `-s` gap mimicking is used on the +R/+H path, but the MAST path
+#' simulates each class at its own length, so a single `-s` template cannot line
+#' up. Applying the mask positionally after concatenation reproduces the source
+#' gaps exactly instead, and each window inherits its real counterpart's gap
+#' profile.
+#'
+#' @param sim Named character vector: the simulated alignment.
+#' @param gap_mask Logical matrix (taxa x sites) from `build_gap_mask()`.
+#' @return `sim` with gaps written in.
+#' @keywords internal
+apply_gap_mask <- function(sim, gap_mask) {
+  shared <- intersect(names(sim), rownames(gap_mask))
+  if (length(shared) == 0L) return(sim)
+  for (nm in shared) {
+    ch <- strsplit(sim[[nm]], "")[[1]]
+    g  <- gap_mask[nm, ]
+    if (length(g) != length(ch)) next
+    ch[g] <- "-"
+    sim[[nm]] <- paste(ch, collapse = "")
+  }
+  sim
+}
+
+#' Build a taxa x sites logical gap mask from an alignment
+#'
+#' @param alignment Path to the source alignment.
+#' @return Logical matrix with taxon names as rownames.
+#' @keywords internal
+build_gap_mask <- function(alignment) {
+  a <- read_alignment(alignment)
+  m <- do.call(rbind, strsplit(unname(a), ""))
+  rownames(m) <- names(a)
+  matrix(m %in% c("-", "?", "N", "n"), nrow = nrow(m), dimnames = dimnames(m))
+}
+
 #' Simulate replicate alignments under a fitted MAST model
 #'
-#' For each tree class in the MAST model, runs AliSim to generate B partial
-#' alignments with site counts proportional to the class weight.
-#' The per-class replicates are then concatenated site-wise to produce B
-#' full-length simulated alignments.
+#' For each tree class in the MAST model, runs AliSim to generate B
+#' full-length alignments. Each replicate then draws its own multinomial
+#' split of the sites across classes (see `draw_class_counts()`) and takes
+#' that many sites from each class, concatenated in class order, to produce B
+#' full-length simulated alignments. Classes stay in contiguous blocks; only
+#' the block sizes vary between replicates.
 #'
 #' @param mast_result Named list from the K_best MAST fit, containing at
 #'   least: `treefile`, `iqtree_file`, `tree_weights`, `model_string`.
@@ -168,24 +213,24 @@ replace_or_append <- function(tokens, flag, value, flag_only = FALSE) {
 #' @param iqtree_bin Path to IQ-TREE.
 #' @param threads Number of threads.
 #' @param timeout AliSim timeout in seconds.
+#' @param alignment Optional path to the source alignment; when supplied its
+#'   gap pattern is copied positionally onto each replicate. `NULL` skips
+#'   gap masking.
 #' @return Character vector of length B giving paths to the combined simulated
 #'   alignment files.
 simulate_mast_alignments <- function(mast_result, base_model, n_sites, B,
                                      seed, outdir, iqtree_bin, threads,
-                                     timeout = 7200) {
+                                     timeout = 7200, alignment = NULL) {
   sim_dir <- file.path(outdir, "mast_simulations")
   dir.create(sim_dir, showWarnings = FALSE, recursive = TRUE)
 
   weights <- mast_result$tree_weights
   K       <- length(weights)
 
-  # Deterministic per-class site counts (proportional to weights)
-  n_per_class <- round(weights * n_sites)
-  residual    <- n_sites - sum(n_per_class)
-  if (residual != 0) {
-    n_per_class[which.max(n_per_class)] <-
-      n_per_class[which.max(n_per_class)] + residual
-  }
+  # Per-replicate class site counts, drawn from the fitted weights. Each
+  # class is simulated at full length so any replicate's draw can be served
+  # from it; the replicate takes the first n sites of each class.
+  class_counts <- draw_class_counts(B, n_sites, weights, seed)   # K x B
 
   # Parse shared model parameters and build AliSim model string
   params    <- parse_mast_model_params(mast_result$iqtree_file)
@@ -212,14 +257,15 @@ simulate_mast_alignments <- function(mast_result, base_model, n_sites, B,
       "--alisim",         sim_prefix,
       "-m",               model_str,
       "-t",               tree_file,
-      "--length",         as.character(n_per_class[k]),
+      "--length",         as.character(n_sites),
       "--num-alignments", as.character(B),
       "--seed",           as.character(seed + k),
       "-T",               threads,
       "--redo"
     )
-    message("  Simulating ", n_per_class[k], " sites for tree class ", k,
-            " (weight ", round(weights[k], 4), ") ...")
+    message("  Simulating tree class ", k, " (weight ",
+            round(weights[k], 4), ", ~",
+            round(weights[k] * n_sites), " sites per replicate) ...")
     run_iqtree(iqtree_bin, args, timeout = timeout)
     class_dirs[k] <- class_dir
   }
@@ -228,18 +274,24 @@ simulate_mast_alignments <- function(mast_result, base_model, n_sites, B,
   combined_dir <- file.path(sim_dir, "combined")
   dir.create(combined_dir, showWarnings = FALSE, recursive = TRUE)
 
+  gap_mask <- if (is.null(alignment)) NULL else build_gap_mask(alignment)
+
   combined_files <- character(B)
   for (b in seq_len(B)) {
+    counts <- class_counts[, b]
     class_alns <- lapply(seq_len(K), function(k) {
       # AliSim writes sim_1.phy, sim_2.phy, etc.
       f <- file.path(class_dirs[k], paste0("sim_", b, ".phy"))
       if (!file.exists(f)) f <- file.path(class_dirs[k], paste0("sim_", b, ".fa"))
       if (!file.exists(f)) stop("Missing simulated file for class ", k,
                                 ", replicate ", b, ": ", f)
-      read_alignment(f)
+      # This replicate's share of class k: its first counts[k] sites. A class
+      # can draw zero sites, which yields an empty (dropped) block.
+      subset_sites(read_alignment(f), 1L, counts[k])
     })
 
     combined <- concatenate_alignments(class_alns)
+    if (!is.null(gap_mask)) combined <- apply_gap_mask(combined, gap_mask)
     combined_files[b] <- file.path(combined_dir,
                                    paste0("sim_", pad_int(b), ".phy"))
     write_phylip(combined, combined_files[b])

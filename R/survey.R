@@ -31,6 +31,14 @@
 #'   (default `"BIC"`).
 #' @param fixed_tree Tree handling for rate/GHOST models (default `"NJ"`).
 #'   Ignored for `+T`/`*T`.
+#' @param rate_model Within-class rate heterogeneity for `+T`/`*T`
+#'   (e.g. `"+R4"`), or `NULL` (default) to derive it per alignment.
+#' @param tree_search Tree estimation for `+T`/`*T`: `"NJ"` (default),
+#'   `"fast"` or `"ML"`. See [kpower()].
+#' @param fast_trees Deprecated alias for `tree_search = "fast"`.
+#' @param filter_trees Logical, `+T`/`*T` only; default `TRUE`. See
+#'   [kpower()]: drops candidate trees MAST cannot use and reduces K_max to
+#'   the survivors, per family and per bootstrap replicate.
 #' @param B Integer number of parametric bootstrap replicates per family
 #'   (default 100).
 #' @param seed Integer random seed for the AliSim simulations (default 1).
@@ -66,7 +74,10 @@ kpower_survey <- function(alignment,
                           mix_types  = c("+R", "*R", "+H", "*H", "+T", "*T"),
                           ic         = "BIC",
                           fixed_tree = "NJ",
+                          rate_model = NULL,
+                          tree_search = "NJ",
                           fast_trees = FALSE,
+                          filter_trees = TRUE,
                           B          = 100L,
                           seed       = 1L,
                           outdir     = tempdir(),
@@ -76,6 +87,7 @@ kpower_survey <- function(alignment,
                           timeout    = 10 * 3600) {
 
   ic       <- match.arg(ic, c("AIC", "AICc", "BIC"))
+  if (isTRUE(fast_trees)) tree_search <- "fast"   # legacy alias
   K_values <- seq.int(K_min, K_max)
   threads  <- as.character(threads)
   n_sites  <- alignment_length(alignment)
@@ -101,7 +113,9 @@ kpower_survey <- function(alignment,
         mix_type   = mt,
         ic         = ic,
         fixed_tree = fixed_tree,
-        fast_trees = fast_trees,
+        rate_model = rate_model,
+        tree_search = tree_search,
+        filter_trees = filter_trees,
         n_sites    = n_sites,
         B          = B,
         seed       = seed,
@@ -174,12 +188,21 @@ kpower_survey <- function(alignment,
 #'
 #' @keywords internal
 survey_one_family <- function(alignment, K_values, base_model, mix_type,
-                              ic, fixed_tree, fast_trees = FALSE,
+                              ic, fixed_tree, rate_model = NULL,
+                              tree_search = "NJ", filter_trees = TRUE,
                               n_sites, B, seed, outdir,
                               iqtree_bin, n_cores, threads, timeout) {
 
   is_mast  <- mix_type %in% c("+T", "*T")
   unlinked <- mix_type %in% c("*R", "*T", "*H")
+
+  # On the MAST pathway the tree estimator is set by tree_search, which keeps
+  # the window trees and the K = 1 tree in step.
+  if (is_mast) {
+    ts            <- resolve_tree_search(tree_search)
+    window_method <- ts$window_method
+    fixed_tree    <- ts$fixed_tree
+  }
 
   # ========== Phase 1: Empirical IC profiles ================================
 
@@ -191,11 +214,14 @@ survey_one_family <- function(alignment, K_values, base_model, mix_type,
       mix_type   = mix_type,
       ic         = ic,
       fixed_tree = fixed_tree,
-      fast_trees = fast_trees,
+      rate_model = rate_model,
+      window_method = window_method,
+      filter_trees = filter_trees,
       outdir     = outdir,
       iqtree_bin = iqtree_bin,
       threads    = threads,
-      timeout    = timeout
+      timeout    = timeout,
+      seed       = seed
     )
     empirical_ic <- phase1$empirical_ic
     mast_ctx     <- phase1$mast_ctx
@@ -220,8 +246,14 @@ survey_one_family <- function(alignment, K_values, base_model, mix_type,
     mast_ctx <- NULL
   }
 
-  K_best <- K_values[which.min(empirical_ic[[ic]])]
+  # K comes from the table's own K column: on the MAST pathway the fitted
+  # range can be shorter than the requested one (see mast_candidates()).
+  K_best <- empirical_ic$K[which.min(empirical_ic[[ic]])]
   message("  K_best = ", K_best, " (", ic, ")")
+  if (is_mast && isTRUE(K_best == mast_ctx$K_max_effective) &&
+      isTRUE(mast_ctx$K_max_effective < max(K_values)))
+    message("  Note: K_best sits on the reduced ceiling (K_max_effective = ",
+            mast_ctx$K_max_effective, " < K_max = ", max(K_values), ")")
 
   # ========== Phase 2: Parametric bootstrap =================================
 
@@ -241,6 +273,7 @@ survey_one_family <- function(alignment, K_values, base_model, mix_type,
       B          = B,
       seed       = seed,
       mast_ctx   = mast_ctx,
+      filter_trees = filter_trees,
       outdir     = outdir,
       iqtree_bin = iqtree_bin,
       n_cores    = n_cores,
@@ -278,6 +311,13 @@ survey_one_family <- function(alignment, K_values, base_model, mix_type,
     sim_ic     = phase2$sim_ic,
     power_all  = power_all,
     mix_type   = mix_type,
+    K_max_requested = max(K_values),
+    K_max_effective = if (is_mast) mast_ctx$K_max_effective else max(K_values),
+    ceiling_limited = isTRUE(is_mast) &&
+      isTRUE(K_best == mast_ctx$K_max_effective) &&
+      isTRUE(mast_ctx$K_max_effective < max(K_values)),
+    drop_counts = if (is_mast) mast_ctx$drop_counts else NULL,
+    n_distinct  = if (is_mast) mast_ctx$n_distinct else NA_integer_,
     mast_ctx   = mast_ctx
   )
 }
@@ -287,71 +327,64 @@ survey_one_family <- function(alignment, K_values, base_model, mix_type,
 # ---------------------------------------------------------------------------
 
 survey_phase1_mast <- function(alignment, K_values, base_model, mix_type,
-                               ic, fixed_tree = "NJ", fast_trees = FALSE,
+                               ic, fixed_tree = "NJ", rate_model = NULL,
+                               window_method = "NJ", filter_trees = TRUE,
                                outdir, iqtree_bin,
-                               threads, timeout) {
-  K_max    <- max(K_values)
+                               threads, timeout, seed = NULL) {
   unlinked <- (mix_type == "*T")
 
-  message("Phase 1: MAST windows and empirical fits ...")
+  message("Phase 1: MAST windows and empirical fits (", window_method, ") ...")
 
-  windows <- split_alignment_windows(alignment, K_max, outdir)
-  window_results <- estimate_window_trees(
-    windows, outdir, iqtree_bin, threads, timeout,
-    fast_trees = fast_trees
+  cand <- mast_candidates(
+    alignment     = alignment,
+    K_values      = K_values,
+    base_model    = base_model,
+    rate_model    = rate_model,
+    unlinked      = unlinked,
+    window_method = window_method,
+    filter_trees  = filter_trees,
+    outdir        = outdir,
+    iqtree_bin    = iqtree_bin,
+    threads       = threads,
+    timeout       = timeout,
+    seed          = seed
   )
-  rate_model <- determine_rate_heterogeneity(window_results)
-  message("  Rate heterogeneity: ", rate_model)
-
-  tree_file <- collect_candidate_trees(
-    window_results, file.path(outdir, "candidate_trees.newick")
-  )
-  all_trees <- readLines(tree_file)
-
-  # Fit MAST with K_max trees to get tree weights and ranking
-  mast_max_dir <- file.path(outdir, "mast_empirical")
-  dir.create(mast_max_dir, showWarnings = FALSE, recursive = TRUE)
-
-  mast_model_str <- build_mast_model_str(base_model, rate_model, K_max,
-                                         unlinked)
-  mast_max <- fit_mast_model(
-    alignment  = alignment,
-    tree_file  = tree_file,
-    model_str  = mast_model_str,
-    outdir     = mast_max_dir,
-    label      = paste0("mast_K", K_max),
-    iqtree_bin = iqtree_bin,
-    threads    = threads,
-    timeout    = timeout
-  )
-
-  ranked     <- rank_trees_by_weight(mast_max$tree_weights)
-  tree_files <- build_mast_tree_files(all_trees, ranked, K_values, outdir)
+  message("  Rate heterogeneity: ", cand$rate_model)
 
   empirical_ic <- fit_mast_all_K(
     alignment    = alignment,
-    K_values     = K_values,
+    K_values     = cand$K_values_effective,
     base_model   = base_model,
-    rate_model   = rate_model,
-    tree_files   = tree_files,
+    rate_model   = cand$rate_model,
+    tree_files   = cand$tree_files,
     unlinked     = unlinked,
     fixed_tree   = fixed_tree,
-    outdir       = mast_max_dir,
+    outdir       = cand$mast_dir,
     label_prefix = "empirical_",
     iqtree_bin   = iqtree_bin,
     threads      = threads,
-    timeout      = timeout
+    timeout      = timeout,
+    mast_max_fit = cand$mast_max
   )
 
   mast_ctx <- list(
-    rate_model   = rate_model,
-    tree_files   = tree_files,
-    all_trees    = all_trees,
-    ranked       = ranked,
-    mast_max     = mast_max,
-    mast_max_dir = mast_max_dir,
-    unlinked     = unlinked,
-    fixed_tree   = fixed_tree
+    rate_model    = cand$rate_model,
+    rate_model_in = rate_model,   # NULL means re-derive per replicate
+    window_method = window_method,
+    tree_files    = cand$tree_files,
+    all_trees     = cand$all_trees,
+    ranked        = cand$ranked,
+    mast_max      = cand$mast_max,
+    mast_max_dir  = cand$mast_dir,
+    unlinked      = unlinked,
+    fixed_tree    = fixed_tree,
+    # Effective K range after the candidate-tree filter. Phase 2's reuse
+    # check compares K_best against this, not against the requested K_max.
+    K_values_effective = cand$K_values_effective,
+    K_max_effective    = cand$K_max_effective,
+    drop_counts        = cand$drop_counts,
+    drop_reasons       = cand$drop_reasons,
+    n_distinct         = cand$n_distinct
   )
 
   list(empirical_ic = empirical_ic, mast_ctx = mast_ctx)
@@ -409,7 +442,7 @@ survey_phase2_standard <- function(alignment, K_values, K_best,
 
 survey_phase2_mast <- function(alignment, K_values, K_best, base_model,
                                mix_type, ic, fixed_tree = "NJ", n_sites,
-                               B, seed, mast_ctx,
+                               B, seed, mast_ctx, filter_trees = TRUE,
                                outdir, iqtree_bin, n_cores, threads,
                                timeout) {
   unlinked     <- mast_ctx$unlinked
@@ -429,8 +462,9 @@ survey_phase2_mast <- function(alignment, K_values, K_best, base_model,
     )
     use_mast_sim <- FALSE
   } else {
-    K_max <- max(K_values)
-    if (K_best == K_max) {
+    # The empirical alignment's ceiling, which the filter may have lowered.
+    K_max <- mast_ctx$K_max_effective
+    if (isTRUE(K_best == K_max)) {
       best_mast <- mast_ctx$mast_max
     } else {
       kbest_model_str <- build_mast_model_str(base_model, rate_model, K_best,
@@ -461,7 +495,8 @@ survey_phase2_mast <- function(alignment, K_values, K_best, base_model,
       outdir      = outdir,
       iqtree_bin  = iqtree_bin,
       threads     = threads,
-      timeout     = timeout
+      timeout     = timeout,
+      alignment   = alignment
     )
   } else {
     sim_files <- simulate_alignments(
@@ -476,21 +511,24 @@ survey_phase2_mast <- function(alignment, K_values, K_best, base_model,
     )
   }
 
-  # Refit all K on each replicate
+  # Refit all K on each replicate. Replicates get the *requested* K range:
+  # each derives its own candidate trees and so its own effective ceiling.
   assess_mast_power(
     sim_files  = sim_files,
     K_values   = K_values,
     K_best     = K_best,
     ic         = "BIC",     # placeholder — power_all computes all three
     base_model = base_model,
-    rate_model = rate_model,
-    tree_files = tree_files,
+    rate_model = mast_ctx$rate_model_in,
     unlinked   = unlinked,
+    window_method = mast_ctx$window_method,
+    filter_trees = filter_trees,
     fixed_tree = fixed_tree,
     outdir     = outdir,
     iqtree_bin = iqtree_bin,
     threads    = threads,
     n_cores    = n_cores,
+    seed       = seed,
     timeout    = timeout
   )
 }
@@ -525,6 +563,8 @@ build_survey_comparison <- function(families, ic) {
         power_AICc = NA_real_,
         power_BIC  = NA_real_,
         n_rep      = NA_integer_,
+        K_max_effective = NA_integer_,
+        ceiling_limited = NA,
         stringsAsFactors = FALSE
       ))
     }
@@ -546,6 +586,9 @@ build_survey_comparison <- function(families, ic) {
       power_AICc = pa$AICc$power,
       power_BIC  = pa$BIC$power,
       n_rep      = pa[[ic]]$n_rep,
+      K_max_effective = if (is.null(fam$K_max_effective)) NA_integer_
+                        else as.integer(fam$K_max_effective),
+      ceiling_limited = isTRUE(fam$ceiling_limited),
       stringsAsFactors = FALSE
     )
   })

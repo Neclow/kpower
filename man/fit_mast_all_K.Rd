@@ -16,7 +16,8 @@ fit_mast_all_K(
   label_prefix = "",
   iqtree_bin,
   threads,
-  timeout
+  timeout,
+  mast_max_fit = NULL
 )
 }
 \arguments{
@@ -46,6 +47,9 @@ a file path, or \code{NULL} (heuristic search). Default \code{"NJ"}.}
 \item{threads}{Number of threads.}
 
 \item{timeout}{Per-run timeout in seconds.}
+
+\item{mast_max_fit}{Optional fit for \code{K = max(K_values)} from
+\code{mast_candidates()}, reused instead of refitting the same model.}
 }
 \value{
 Data frame with columns: K, lnL, df, AIC, AICc, BIC.

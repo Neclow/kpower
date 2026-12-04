@@ -19,8 +19,28 @@
 #' @param ic Information criterion used to select K_best and compute power:
 #'   `"AIC"`, `"AICc"`, or `"BIC"` (default `"BIC"`).
 #' @param fixed_tree Tree handling: `"NJ"` (per-K BioNJ, default), a path to
-#'   a fixed tree file, or `NULL` (full heuristic search). Ignored when
-#'   `mix_type = "+T"` (MAST derives trees from alignment windows).
+#'   a fixed tree file, `"ML"` (full IQ-TREE tree search per fit), or `NULL`
+#'   (heuristic search with `--fast`). Ignored when `mix_type = "+T"` (MAST
+#'   derives trees from alignment windows).
+#' @param rate_model Within-class rate heterogeneity for `+T`/`*T`
+#'   (e.g. `"+R4"`). When `NULL` (default) it is derived from the per-window
+#'   model selections of whichever alignment is being analysed, so each
+#'   bootstrap replicate derives its own.
+#' @param fast_trees Deprecated alias for `tree_search = "fast"`.
+#' @param filter_trees Logical, `+T`/`*T` only; default `TRUE`. Drop candidate
+#'   trees MAST cannot use — a window that produced no tree, a tree on a
+#'   gap-trimmed subset of the taxa, or a star tree with no bipartition — and
+#'   reduce `K_max` to the number of survivors, reporting it as
+#'   `K_max_effective`. Windows are not re-split and trees are not
+#'   re-inferred. Duplicate topologies are kept (they are a real
+#'   per-tree-branch-length model comparison, which the IC judges on its
+#'   own) and only counted. `FALSE` restores the previous behaviour, where an
+#'   unusable window aborts the analysis.
+#' @param tree_search Tree estimation for `+T`/`*T`: `"NJ"` (BioNJ, default),
+#'   `"fast"` (`--fast` heuristic search) or `"ML"` (full tree search). Applies
+#'   to both the window trees and the K = 1 tree, so the two cannot disagree,
+#'   and is applied identically to the empirical alignment and to every
+#'   replicate. Overrides `fixed_tree` on the MAST pathway.
 #' @param B Integer number of parametric bootstrap replicates (default 1000).
 #' @param seed Integer random seed for the AliSim simulations (default 1).
 #'   Model-fitting runs are seeded separately and deterministically, from
@@ -65,7 +85,10 @@ kpower <- function(alignment,
                    mix_type   = "+R",
                    ic         = "BIC",
                    fixed_tree = "NJ",
+                   rate_model = NULL,
+                   tree_search = "NJ",
                    fast_trees = FALSE,
+                   filter_trees = TRUE,
                    B          = 1000L,
                    seed       = 1L,
                    outdir     = tempdir(),
@@ -76,6 +99,7 @@ kpower <- function(alignment,
 
   ic      <- match.arg(ic, c("AIC", "AICc", "BIC"))
   threads <- as.character(threads)
+  if (isTRUE(fast_trees)) tree_search <- "fast"   # legacy alias
 
   # ---- MAST pathway (+T or *T) ----------------------------------------------
   if (mix_type %in% c("+T", "*T")) {
@@ -87,7 +111,9 @@ kpower <- function(alignment,
       mix_type   = mix_type,
       ic         = ic,
       fixed_tree = fixed_tree,
-      fast_trees = fast_trees,
+      rate_model = rate_model,
+      tree_search = tree_search,
+      filter_trees = filter_trees,
       B          = B,
       seed       = seed,
       outdir     = outdir,
@@ -120,7 +146,7 @@ kpower <- function(alignment,
   )
 
   # --- Step 2: Select K_best ------------------------------------------------
-  K_best     <- K_values[which.min(empirical_ic[[ic]])]
+  K_best     <- empirical_ic$K[which.min(empirical_ic[[ic]])]
   best_label  <- paste0("empirical_K", K_best)
   best_prefix <- make_prefix(emp_outdir, best_label)
   best_fit <- list(
@@ -234,10 +260,13 @@ print.kpower_result <- function(x, ...) {
 #'
 #' Workflow:
 #' 1. Split alignment into K_max windows.
-#' 2. Run MFP on each window to estimate a candidate tree.
+#' 2. Estimate a candidate tree per window (BioNJ or `--fast`, per
+#'    `tree_search`).
 #' 3. Determine within-class rate heterogeneity from window model selections.
-#' 4. Fit MAST with all K_max candidate trees.
-#' 5. Rank trees by weight; build tree sets for K = 1..K_max.
+#' 3b. Drop candidate trees MAST cannot use and reduce K_max to the survivors
+#'    (`filter_candidate_trees()`; skipped when `filter_trees = FALSE`).
+#' 4. Fit MAST with all surviving candidate trees.
+#' 5. Rank trees by weight; build tree sets for K = 1..K_max_effective.
 #' 6. Fit all K values (K = 1 is a standard BioNJ single-tree fit).
 #' 7. Select K_best by IC.
 #' 8. Simulate B alignments by per-class AliSim + concatenation.
@@ -251,7 +280,8 @@ print.kpower_result <- function(x, ...) {
 #' @keywords internal
 kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
                         mix_type = "+T", ic = "BIC", fixed_tree = "NJ",
-                        fast_trees = FALSE,
+                        rate_model = NULL, tree_search = "NJ",
+                        filter_trees = TRUE,
                         B = 1000L, seed = 1L,
                         outdir = tempdir(), iqtree_bin = find_iqtree(),
                         n_cores = 1L, threads = "1", timeout = 10 * 3600) {
@@ -260,52 +290,48 @@ kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
   unlinked <- (mix_type == "*T")
   n_sites  <- alignment_length(alignment)
 
-  # --- Step 1: Split alignment into K_max windows ---------------------------
-  message("Splitting alignment into ", K_max, " windows ...")
-  windows <- split_alignment_windows(alignment, K_max, outdir)
+  # Window trees and the K = 1 tree must use the same estimator.
+  ts            <- resolve_tree_search(tree_search)
+  window_method <- ts$window_method
+  fixed_tree    <- ts$fixed_tree
 
-  # --- Step 2: Estimate tree per window (MFP + full search) -----------------
-  message("Estimating trees for ", K_max, " windows via ModelFinder ...")
-  window_results <- estimate_window_trees(
-    windows, outdir, iqtree_bin, threads, timeout,
-    fast_trees = fast_trees
+  # --- Steps 1-6: candidate trees, ranking, nested tree sets ---------------
+  # Same function is run on every bootstrap replicate, so no empirical tree
+  # can leak into a refit.
+  message("Deriving candidate trees (", window_method, ") from ", K_max,
+          " windows ...")
+  emp <- mast_candidates(
+    alignment     = alignment,
+    K_values      = K_values,
+    base_model    = base_model,
+    rate_model    = rate_model,
+    unlinked      = unlinked,
+    window_method = window_method,
+    filter_trees  = filter_trees,
+    outdir        = file.path(outdir, "empirical"),
+    iqtree_bin    = iqtree_bin,
+    threads       = threads,
+    timeout       = timeout,
+    seed          = seed
   )
+  rate_model   <- emp$rate_model
+  all_trees    <- emp$all_trees
+  ranked       <- emp$ranked
+  tree_files   <- emp$tree_files
+  mast_max     <- emp$mast_max
+  mast_max_dir <- emp$mast_dir
 
-  # --- Step 3: Determine rate heterogeneity ---------------------------------
-  rate_model <- determine_rate_heterogeneity(window_results)
-  message("Rate heterogeneity from windows: ", rate_model)
+  # The filter may have cut K_max back; everything downstream uses the
+  # effective range, and K_max_effective is reported so a K_best sitting on a
+  # reduced ceiling is detectable rather than silent.
+  K_values        <- emp$K_values_effective
+  K_max_effective <- emp$K_max_effective
 
-  # --- Step 4: Collect candidate trees and run MAST with K_max --------------
-  tree_file <- collect_candidate_trees(
-    window_results, file.path(outdir, "candidate_trees.newick")
-  )
-  all_trees      <- readLines(tree_file)
-  mast_model_str <- build_mast_model_str(base_model, rate_model, K_max,
-                                         unlinked)
-
-  message("Fitting MAST (", mast_model_str, ") with ", K_max, " trees ...")
-  mast_max_dir <- file.path(outdir, "mast_empirical")
-  dir.create(mast_max_dir, showWarnings = FALSE, recursive = TRUE)
-
-  mast_max <- fit_mast_model(
-    alignment  = alignment,
-    tree_file  = tree_file,
-    model_str  = mast_model_str,
-    outdir     = mast_max_dir,
-    label      = paste0("mast_K", K_max),
-    iqtree_bin = iqtree_bin,
-    threads    = threads,
-    timeout    = timeout
-  )
-
-  # --- Step 5: Rank trees by weight -----------------------------------------
-  ranked <- rank_trees_by_weight(mast_max$tree_weights)
+  message("Rate heterogeneity: ", rate_model)
   message("Tree ranking by weight: ", paste(ranked, collapse = ", "))
 
-  # --- Step 6: Build tree files for each K and fit all K --------------------
-  tree_files <- build_mast_tree_files(all_trees, ranked, K_values, outdir)
-
-  message("Fitting K = ", K_min, " to ", K_max, " on empirical alignment ...")
+  message("Fitting K = ", min(K_values), " to ", max(K_values),
+          " on empirical alignment ...")
   empirical_ic <- fit_mast_all_K(
     alignment    = alignment,
     K_values     = K_values,
@@ -318,12 +344,17 @@ kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
     label_prefix = "empirical_",
     iqtree_bin   = iqtree_bin,
     threads      = threads,
-    timeout      = timeout
+    timeout      = timeout,
+    mast_max_fit = mast_max
   )
 
   # --- Step 7: Select K_best ------------------------------------------------
-  K_best <- K_values[which.min(empirical_ic[[ic]])]
+  K_best <- empirical_ic$K[which.min(empirical_ic[[ic]])]
   message("K_best = ", K_best, " (selected by ", ic, ")")
+  if (K_best == K_max_effective && K_max_effective < K_max)
+    message("Note: K_best sits on the reduced ceiling (K_max_effective = ",
+            K_max_effective, " < K_max = ", K_max,
+            "), so it reads as \"at least ", K_best, "\".")
 
   # Retrieve the K_best fit result for simulation
   if (K_best == 1) {
@@ -339,8 +370,8 @@ kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
     )
     use_mast_sim <- FALSE
   } else {
-    # Re-use the MAST fit for K_best (or K_max if K_best == K_max)
-    if (K_best == K_max) {
+    # Re-use the MAST fit for K_best (or the effective K_max if it is that)
+    if (K_best == K_max_effective) {
       best_mast <- mast_max
     } else {
       message("Refitting MAST with K_best = ", K_best, " trees ...")
@@ -372,7 +403,8 @@ kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
       outdir      = outdir,
       iqtree_bin  = iqtree_bin,
       threads     = threads,
-      timeout     = timeout
+      timeout     = timeout,
+      alignment   = alignment
     )
   } else {
     # K_best = 1: standard single-tree AliSim
@@ -392,20 +424,25 @@ kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
   # --- Step 9: Refit all K on each replicate --------------------------------
   message("Refitting K = ", K_min, " to ", K_max,
           " on ", B, " simulated alignments ...")
+  # Replicates are given the *requested* K range, not the empirical
+  # alignment's effective one: each derives its own candidate trees and so its
+  # own effective ceiling. No floor is applied at the empirical K_best.
   power_result <- assess_mast_power(
     sim_files  = sim_files,
-    K_values   = K_values,
+    K_values   = seq.int(K_min, K_max),
     K_best     = K_best,
     ic         = ic,
     base_model = base_model,
     rate_model = rate_model,
-    tree_files = tree_files,
     unlinked   = unlinked,
+    window_method = window_method,
+    filter_trees = filter_trees,
     fixed_tree = fixed_tree,
     outdir     = outdir,
     iqtree_bin = iqtree_bin,
     threads    = threads,
     n_cores    = n_cores,
+    seed       = seed,
     timeout    = timeout
   )
 
@@ -441,6 +478,12 @@ kpower_mast <- function(alignment, K_max, K_min = 1L, base_model = "GTR",
       rate_model   = rate_model,
       tree_weights = if (use_mast_sim) best_mast$tree_weights else NULL,
       ranked_trees = ranked,
+      K_max_requested = K_max,
+      K_max_effective = K_max_effective,
+      ceiling_limited = (K_best == K_max_effective && K_max_effective < K_max),
+      drop_counts     = emp$drop_counts,
+      drop_reasons    = emp$drop_reasons,
+      n_distinct      = emp$n_distinct,
       plot         = fig
     ),
     class = "kpower_result"

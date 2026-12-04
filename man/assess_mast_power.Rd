@@ -10,14 +10,16 @@ assess_mast_power(
   K_best,
   ic = "BIC",
   base_model,
-  rate_model,
-  tree_files,
+  rate_model = NULL,
   unlinked = FALSE,
+  window_method = "NJ",
+  filter_trees = TRUE,
   fixed_tree = "NJ",
   outdir,
   iqtree_bin,
   threads,
   n_cores = 1,
+  seed = NULL,
   timeout = Inf
 )
 }
@@ -32,13 +34,21 @@ assess_mast_power(
 
 \item{base_model}{Base substitution model string.}
 
-\item{rate_model}{Rate heterogeneity string (e.g. \code{"+R3"}).}
-
-\item{tree_files}{Named list of tree file paths per K (from
-\code{build_mast_tree_files()}).}
+\item{rate_model}{Rate heterogeneity string (e.g. \code{"+R3"}), or \code{NULL} to
+re-derive it per replicate from that replicate's windows.}
 
 \item{unlinked}{Logical; if TRUE, use MIX syntax for unlinked per-tree
 substitution parameters.}
+
+\item{window_method}{Window tree estimator: \code{"NJ"}, \code{"fast"} or \code{"ML"}.}
+
+\item{filter_trees}{Logical; passed to \code{mast_candidates()}. With \code{TRUE}
+(default) a replicate whose windows yield fewer usable trees fits a
+shorter K range than requested, and is recorded as such in \code{sim_ic}.
+No floor is applied: a replicate that cannot reach the empirical K_best
+is scored as a miss.}
+
+\item{fixed_tree}{Tree handling for the K = 1 fit.}
 
 \item{outdir}{Output directory.}
 
@@ -48,12 +58,20 @@ substitution parameters.}
 
 \item{n_cores}{Number of cores for parallel replicates.}
 
+\item{seed}{Optional base seed for per-replicate window tree searches.}
+
 \item{timeout}{Per-run timeout in seconds.}
 }
 \value{
 List with \code{sim_ic} (data frame) and \code{power} (numeric).
 }
 \description{
-For each simulated alignment, fits K = 1 (single-tree BioNJ) and
-K = 2..K_max (MAST with top-K ranked trees).
+Each replicate derives its own candidate trees from its own alignment via
+\code{mast_candidates()}, then fits K = 1 (single-tree BioNJ) and K >= 2 (MAST
+with its own top-K ranked trees).
+}
+\details{
+The empirical tree sets are deliberately not passed in. Reusing them would
+hand each replicate the exact topologies it was simulated from, pinning the
+IC minimum at K_best and forcing power to 100\%.
 }

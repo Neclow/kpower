@@ -12,7 +12,10 @@ kpower(
   mix_type = "+R",
   ic = "BIC",
   fixed_tree = "NJ",
+  rate_model = NULL,
+  tree_search = "NJ",
   fast_trees = FALSE,
+  filter_trees = TRUE,
   B = 1000L,
   seed = 1L,
   outdir = tempdir(),
@@ -40,8 +43,32 @@ tree mixtures linked), or \code{"*T"} (MAST tree mixtures unlinked).}
 \code{"AIC"}, \code{"AICc"}, or \code{"BIC"} (default \code{"BIC"}).}
 
 \item{fixed_tree}{Tree handling: \code{"NJ"} (per-K BioNJ, default), a path to
-a fixed tree file, or \code{NULL} (full heuristic search). Ignored when
-\code{mix_type = "+T"} (MAST derives trees from alignment windows).}
+a fixed tree file, \code{"ML"} (full IQ-TREE tree search per fit), or \code{NULL}
+(heuristic search with \code{--fast}). Ignored when \code{mix_type = "+T"} (MAST
+derives trees from alignment windows).}
+
+\item{rate_model}{Within-class rate heterogeneity for \code{+T}/\verb{*T}
+(e.g. \code{"+R4"}). When \code{NULL} (default) it is derived from the per-window
+model selections of whichever alignment is being analysed, so each
+bootstrap replicate derives its own.}
+
+\item{tree_search}{Tree estimation for \code{+T}/\verb{*T}: \code{"NJ"} (BioNJ, default),
+\code{"fast"} (\code{--fast} heuristic search) or \code{"ML"} (full tree search). Applies
+to both the window trees and the K = 1 tree, so the two cannot disagree,
+and is applied identically to the empirical alignment and to every
+replicate. Overrides \code{fixed_tree} on the MAST pathway.}
+
+\item{fast_trees}{Deprecated alias for \code{tree_search = "fast"}.}
+
+\item{filter_trees}{Logical, \code{+T}/\verb{*T} only; default \code{TRUE}. Drop candidate
+trees MAST cannot use — a window that produced no tree, a tree on a
+gap-trimmed subset of the taxa, or a star tree with no bipartition — and
+reduce \code{K_max} to the number of survivors, reporting it as
+\code{K_max_effective}. Windows are not re-split and trees are not
+re-inferred. Duplicate topologies are kept (they are a real
+per-tree-branch-length model comparison, which the IC judges on its
+own) and only counted. \code{FALSE} restores the previous behaviour, where an
+unusable window aborts the analysis.}
 
 \item{B}{Integer number of parametric bootstrap replicates (default 1000).}
 

@@ -12,7 +12,10 @@ kpower_survey(
   mix_types = c("+R", "*R", "+H", "*H", "+T", "*T"),
   ic = "BIC",
   fixed_tree = "NJ",
+  rate_model = NULL,
+  tree_search = "NJ",
   fast_trees = FALSE,
+  filter_trees = TRUE,
   B = 100L,
   seed = 1L,
   outdir = tempdir(),
@@ -39,6 +42,18 @@ Default: \code{c("+R", "*R", "+H", "*H", "+T", "*T")}.}
 
 \item{fixed_tree}{Tree handling for rate/GHOST models (default \code{"NJ"}).
 Ignored for \code{+T}/\verb{*T}.}
+
+\item{rate_model}{Within-class rate heterogeneity for \code{+T}/\verb{*T}
+(e.g. \code{"+R4"}), or \code{NULL} (default) to derive it per alignment.}
+
+\item{tree_search}{Tree estimation for \code{+T}/\verb{*T}: \code{"NJ"} (default),
+\code{"fast"} or \code{"ML"}. See \code{\link[=kpower]{kpower()}}.}
+
+\item{fast_trees}{Deprecated alias for \code{tree_search = "fast"}.}
+
+\item{filter_trees}{Logical, \code{+T}/\verb{*T} only; default \code{TRUE}. See
+\code{\link[=kpower]{kpower()}}: drops candidate trees MAST cannot use and reduces K_max to
+the survivors, per family and per bootstrap replicate.}
 
 \item{B}{Integer number of parametric bootstrap replicates per family
 (default 100).}

@@ -2,7 +2,7 @@
 % Please edit documentation in R/mast_runner.R
 \name{estimate_window_trees}
 \alias{estimate_window_trees}
-\title{Estimate a tree for each alignment window using ModelFinder}
+\title{Estimate a tree for each alignment window}
 \usage{
 estimate_window_trees(
   windows,
@@ -10,7 +10,9 @@ estimate_window_trees(
   iqtree_bin,
   threads,
   timeout,
-  fast_trees = FALSE
+  window_method = "NJ",
+  base_model = "GTR",
+  seed = NULL
 )
 }
 \arguments{
@@ -23,12 +25,33 @@ estimate_window_trees(
 \item{threads}{Number of threads.}
 
 \item{timeout}{Per-window timeout in seconds.}
+
+\item{window_method}{\code{"NJ"}, \code{"fast"} or \code{"ML"}.}
+
+\item{base_model}{Base substitution model used by the NJ and fast methods.}
+
+\item{seed}{Optional base seed; window i uses \code{seed + i}.}
 }
 \value{
-List of per-window results, each with: window, treefile, iqtree_file,
-best_model, tree (Newick string).
+List of per-window results, each with: window, treefile,
+iqtree_file, best_model, tree (Newick string, or \code{NA} when the window
+produced none), ok (logical), error (message or \code{NA}).
+
+A window IQ-TREE cannot analyse — too short, too gappy, non-zero exit, or a
+clean exit with no tree written — no longer aborts the whole alignment. It
+comes back with \code{ok = FALSE}, and \code{filter_candidate_trees()} drops it.
 }
 \description{
-Runs \verb{iqtree -m MFP} on each window to select the best model and infer a
-tree under that model via full heuristic search.
+\code{window_method} selects the estimator:
+\itemize{
+\item \code{"NJ"}: BioNJ topology with \verb{-t BIONJ --tree-fix} under \code{base_model+R},
+letting IQ-TREE choose the FreeRate category count. Deterministic given
+the alignment, and cheap enough to repeat on every bootstrap replicate.
+\item \code{"fast"}: \code{--fast} heuristic search under \code{base_model+R}.
+\item \code{"ML"}: full IQ-TREE tree search under \code{base_model+R} (no \code{--fast}).
+}
+}
+\details{
+Must match the estimator used for the K = 1 fit; see
+\code{resolve_tree_search()}, which couples them.
 }

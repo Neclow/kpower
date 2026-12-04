@@ -27,7 +27,8 @@ fit_model(
 \item{mix_type}{Mixture type suffix: \code{"+R"} (FreeRate), \code{"+H"} (GHOST),
 etc. Default \code{"+R"}.}
 
-\item{fixed_tree}{Tree handling: \code{"NJ"}, a path to a tree file, or \code{NULL}.}
+\item{fixed_tree}{Tree handling: \code{"NJ"}, \code{"ML"}, a path to a tree file, or
+\code{NULL}.}
 
 \item{outdir}{Directory in which to write IQ-TREE output files.}
 
@@ -54,6 +55,7 @@ Tree topology handling is controlled by \code{fixed_tree}:
 fast; each K gets its own NJ topology based on its model distances.
 \item A file path: fix the supplied tree (\verb{-t path --tree-fix}). Useful for
 enforcing a shared topology across all K fits.
-\item \code{NULL}: heuristic tree search with \code{--fast} (slowest; current default).
+\item \code{"ML"}: full IQ-TREE ML tree search (no \code{--fast}; slowest, most thorough).
+\item \code{NULL}: heuristic tree search with \code{--fast}.
 }
 }

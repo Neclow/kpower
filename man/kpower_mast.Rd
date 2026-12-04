@@ -12,7 +12,9 @@ kpower_mast(
   mix_type = "+T",
   ic = "BIC",
   fixed_tree = "NJ",
-  fast_trees = FALSE,
+  rate_model = NULL,
+  tree_search = "NJ",
+  filter_trees = TRUE,
   B = 1000L,
   seed = 1L,
   outdir = tempdir(),
@@ -39,8 +41,30 @@ substitution parameters via \verb{MIX\{...\}+T}).}
 \code{"AIC"}, \code{"AICc"}, or \code{"BIC"} (default \code{"BIC"}).}
 
 \item{fixed_tree}{Tree handling: \code{"NJ"} (per-K BioNJ, default), a path to
-a fixed tree file, or \code{NULL} (full heuristic search). Ignored when
-\code{mix_type = "+T"} (MAST derives trees from alignment windows).}
+a fixed tree file, \code{"ML"} (full IQ-TREE tree search per fit), or \code{NULL}
+(heuristic search with \code{--fast}). Ignored when \code{mix_type = "+T"} (MAST
+derives trees from alignment windows).}
+
+\item{rate_model}{Within-class rate heterogeneity for \code{+T}/\verb{*T}
+(e.g. \code{"+R4"}). When \code{NULL} (default) it is derived from the per-window
+model selections of whichever alignment is being analysed, so each
+bootstrap replicate derives its own.}
+
+\item{tree_search}{Tree estimation for \code{+T}/\verb{*T}: \code{"NJ"} (BioNJ, default),
+\code{"fast"} (\code{--fast} heuristic search) or \code{"ML"} (full tree search). Applies
+to both the window trees and the K = 1 tree, so the two cannot disagree,
+and is applied identically to the empirical alignment and to every
+replicate. Overrides \code{fixed_tree} on the MAST pathway.}
+
+\item{filter_trees}{Logical, \code{+T}/\verb{*T} only; default \code{TRUE}. Drop candidate
+trees MAST cannot use — a window that produced no tree, a tree on a
+gap-trimmed subset of the taxa, or a star tree with no bipartition — and
+reduce \code{K_max} to the number of survivors, reporting it as
+\code{K_max_effective}. Windows are not re-split and trees are not
+re-inferred. Duplicate topologies are kept (they are a real
+per-tree-branch-length model comparison, which the IC judges on its
+own) and only counted. \code{FALSE} restores the previous behaviour, where an
+unusable window aborts the analysis.}
 
 \item{B}{Integer number of parametric bootstrap replicates (default 1000).}
 
@@ -76,10 +100,13 @@ Internal workhorse called by \code{kpower(mix_type = "+T")}.
 Workflow:
 \enumerate{
 \item Split alignment into K_max windows.
-\item Run MFP on each window to estimate a candidate tree.
+\item Estimate a candidate tree per window (BioNJ or \code{--fast}, per
+\code{tree_search}).
 \item Determine within-class rate heterogeneity from window model selections.
-\item Fit MAST with all K_max candidate trees.
-\item Rank trees by weight; build tree sets for K = 1..K_max.
+3b. Drop candidate trees MAST cannot use and reduce K_max to the survivors
+(\code{filter_candidate_trees()}; skipped when \code{filter_trees = FALSE}).
+\item Fit MAST with all surviving candidate trees.
+\item Rank trees by weight; build tree sets for K = 1..K_max_effective.
 \item Fit all K values (K = 1 is a standard BioNJ single-tree fit).
 \item Select K_best by IC.
 \item Simulate B alignments by per-class AliSim + concatenation.

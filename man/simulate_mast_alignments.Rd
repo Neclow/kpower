@@ -13,7 +13,8 @@ simulate_mast_alignments(
   outdir,
   iqtree_bin,
   threads,
-  timeout = 7200
+  timeout = 7200,
+  alignment = NULL
 )
 }
 \arguments{
@@ -35,14 +36,20 @@ least: \code{treefile}, \code{iqtree_file}, \code{tree_weights}, \code{model_str
 \item{threads}{Number of threads.}
 
 \item{timeout}{AliSim timeout in seconds.}
+
+\item{alignment}{Optional path to the source alignment; when supplied its
+gap pattern is copied positionally onto each replicate. \code{NULL} skips
+gap masking.}
 }
 \value{
 Character vector of length B giving paths to the combined simulated
 alignment files.
 }
 \description{
-For each tree class in the MAST model, runs AliSim to generate B partial
-alignments with site counts proportional to the class weight.
-The per-class replicates are then concatenated site-wise to produce B
-full-length simulated alignments.
+For each tree class in the MAST model, runs AliSim to generate B
+full-length alignments. Each replicate then draws its own multinomial
+split of the sites across classes (see \code{draw_class_counts()}) and takes
+that many sites from each class, concatenated in class order, to produce B
+full-length simulated alignments. Classes stay in contiguous blocks; only
+the block sizes vary between replicates.
 }

@@ -7,7 +7,8 @@
 collect_candidate_trees(window_results, outfile)
 }
 \arguments{
-\item{window_results}{List of per-window results.}
+\item{window_results}{Either a character vector of Newick strings (as
+returned by \code{filter_candidate_trees()}) or a list of per-window results.}
 
 \item{outfile}{Path for the combined tree file.}
 }

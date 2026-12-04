@@ -4,7 +4,7 @@
 \alias{compute_power_all_ic}
 \title{Compute K_best and power under all three information criteria}
 \usage{
-compute_power_all_ic(empirical_ic, sim_ic, K_values)
+compute_power_all_ic(empirical_ic, sim_ic, K_values = NULL)
 }
 \arguments{
 \item{empirical_ic}{Data frame with columns K, AIC, AICc, BIC from
@@ -12,7 +12,9 @@ empirical fits.}
 
 \item{sim_ic}{Long-format data frame with replicate, K, AIC, AICc, BIC.}
 
-\item{K_values}{Integer vector of K values.}
+\item{K_values}{Unused, kept for call compatibility: K now comes from the
+\code{K} column of each table, since empirical and replicate K ranges can
+differ from the requested range.}
 }
 \value{
 Named list with elements AIC, AICc, BIC, each containing
