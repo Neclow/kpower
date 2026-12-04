@@ -2,7 +2,7 @@
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 #
 # Checks that the package installs, loads and passes R CMD check on every R
-# version it claims to support: the declared minimum (DESCRIPTION, R >= 4.1.0)
+# version it claims to support: the declared minimum (DESCRIPTION, R >= 4.2.0)
 # up to R-devel. IQ-TREE is not installed here, so nothing that runs it is
 # exercised.
 on:
@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep the first entry equal to `Depends: R (>= ...)` in DESCRIPTION.
-        r: ["4.1", "oldrel-1", "release", "devel"]
+        r: ["4.2", "oldrel-1", "release", "devel"]
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}

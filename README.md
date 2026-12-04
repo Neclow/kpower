@@ -20,7 +20,7 @@ criterion.
 
 ## Requirements
 
-- R (>= 4.1.0)
+- R (>= 4.2.0)
 - [IQ-TREE2](http://www.iqtree.org) (>= 2.2.0) installed and available on PATH, or pointed to via
   `options(kpower.iqtree_path = "/path/to/iqtree2")`
 
