@@ -149,7 +149,6 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
 #'   `build_mast_tree_files()`).
 #' @param unlinked Logical; if TRUE, use MIX syntax for unlinked per-tree
 #'   substitution parameters.
-#' @param fixed_tree Tree handling for the K = 1 fit.
 #' @param outdir Output directory.
 #' @param iqtree_bin Path to IQ-TREE.
 #' @param threads Number of threads.

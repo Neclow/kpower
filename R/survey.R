@@ -31,8 +31,6 @@
 #'   (default `"BIC"`).
 #' @param fixed_tree Tree handling for rate/GHOST models (default `"NJ"`).
 #'   Ignored for `+T`/`*T`.
-#' @param fast_trees Logical, `+T`/`*T` only; default `FALSE`. If `TRUE`,
-#'   estimate the window candidate trees with a fast search. See [kpower()].
 #' @param B Integer number of parametric bootstrap replicates per family
 #'   (default 100).
 #' @param seed Integer random seed for the AliSim simulations (default 1).

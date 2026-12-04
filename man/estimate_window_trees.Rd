@@ -23,9 +23,6 @@ estimate_window_trees(
 \item{threads}{Number of threads.}
 
 \item{timeout}{Per-window timeout in seconds.}
-
-\item{fast_trees}{Logical; if \code{TRUE}, fit \code{GTR+R} with \code{--fast} on each
-window instead of running ModelFinder with a full tree search.}
 }
 \value{
 List of per-window results, each with: window, treefile, iqtree_file,

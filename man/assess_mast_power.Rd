@@ -40,8 +40,6 @@ assess_mast_power(
 \item{unlinked}{Logical; if TRUE, use MIX syntax for unlinked per-tree
 substitution parameters.}
 
-\item{fixed_tree}{Tree handling for the K = 1 fit.}
-
 \item{outdir}{Output directory.}
 
 \item{iqtree_bin}{Path to IQ-TREE.}

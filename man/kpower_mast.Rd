@@ -42,10 +42,6 @@ substitution parameters via \verb{MIX\{...\}+T}).}
 a fixed tree file, or \code{NULL} (full heuristic search). Ignored when
 \code{mix_type = "+T"} (MAST derives trees from alignment windows).}
 
-\item{fast_trees}{Logical, \code{+T}/\verb{*T} only; default \code{FALSE}. If \code{TRUE},
-estimate the window candidate trees under \code{GTR+R} with IQ-TREE's \code{--fast}
-search instead of ModelFinder (\verb{-m MFP}) with a full tree search.}
-
 \item{B}{Integer number of parametric bootstrap replicates (default 1000).}
 
 \item{seed}{Integer random seed for the AliSim simulations (default 1).

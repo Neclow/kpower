@@ -19,7 +19,6 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
     processx,
-    scales,
     ggplot2,
     future,
     future.apply

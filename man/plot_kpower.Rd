@@ -15,7 +15,7 @@ replicate, K, and the IC column.}
 
 \item{K_best}{Integer (single) or named integer vector (multi).}
 
-\item{power}{Numeric in [0,1] (single) or named numeric vector
+\item{power}{Numeric in 0-1 (single) or named numeric vector
 (multi).}
 
 \item{ic}{Character; which IC column to plot: \code{"AIC"}, \code{"AICc"}, or \code{"BIC"}
