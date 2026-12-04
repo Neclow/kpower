@@ -16,31 +16,39 @@
 #' @param threads Number of threads.
 #' @param timeout Per-run timeout in seconds.
 #' @return Data frame with columns: K, lnL, df, AIC, AICc, BIC.
-fit_all_K <- function(alignment, K_values, base_model = "GTR",
-                      mix_type = "+R", fixed_tree = "NJ", outdir = tempdir(),
-                      label_prefix = "", iqtree_bin = find_iqtree(),
-                      threads = "1", timeout = Inf) {
+fit_all_K <- function(
+  alignment,
+  K_values,
+  base_model = "GTR",
+  mix_type = "+R",
+  fixed_tree = "NJ",
+  outdir = tempdir(),
+  label_prefix = "",
+  iqtree_bin = find_iqtree(),
+  threads = "1",
+  timeout = Inf
+) {
   results <- lapply(K_values, function(K) {
     label <- paste0(label_prefix, "K", K)
-    fit   <- fit_model(
-      alignment  = alignment,
-      K          = K,
+    fit <- fit_model(
+      alignment = alignment,
+      K = K,
       base_model = base_model,
-      mix_type   = mix_type,
+      mix_type = mix_type,
       fixed_tree = fixed_tree,
-      outdir     = outdir,
-      label      = label,
+      outdir = outdir,
+      label = label,
       iqtree_bin = iqtree_bin,
-      threads    = threads,
-      timeout    = timeout
+      threads = threads,
+      timeout = timeout
     )
     data.frame(
-      K    = fit$K,
-      lnL  = fit$lnL,
-      df   = fit$df,
-      AIC  = fit$AIC,
+      K = fit$K,
+      lnL = fit$lnL,
+      df = fit$df,
+      AIC = fit$AIC,
       AICc = fit$AICc,
-      BIC  = fit$BIC,
+      BIC = fit$BIC,
       stringsAsFactors = FALSE
     )
   })
@@ -63,8 +71,10 @@ best_K_per_replicate <- function(sim_ic, ic) {
     split(seq_len(nrow(sim_ic)), sim_ic$replicate),
     function(idx) {
       vals <- sim_ic[[ic]][idx]
-      ok   <- is.finite(vals)
-      if (!any(ok)) return(NA_real_)
+      ok <- is.finite(vals)
+      if (!any(ok)) {
+        return(NA_real_)
+      }
       as.numeric(sim_ic$K[idx][ok][which.min(vals[ok])])
     },
     numeric(1)
@@ -99,27 +109,36 @@ best_K_per_replicate <- function(sim_ic, ic) {
 #'       BIC}
 #'     \item{power}{Proportion of replicates that select K_best under `ic`}
 #'   }
-assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
-                         base_model = "GTR", mix_type = "+R",
-                         fixed_tree = "NJ", outdir = tempdir(),
-                         iqtree_bin = find_iqtree(), threads = "1",
-                         n_cores = 1, timeout = Inf) {
+assess_power <- function(
+  sim_files,
+  K_values,
+  K_best,
+  ic = "BIC",
+  base_model = "GTR",
+  mix_type = "+R",
+  fixed_tree = "NJ",
+  outdir = tempdir(),
+  iqtree_bin = find_iqtree(),
+  threads = "1",
+  n_cores = 1,
+  timeout = Inf
+) {
   sim_outdir <- file.path(outdir, "sim_fits")
   dir.create(sim_outdir, showWarnings = FALSE, recursive = TRUE)
 
   run_one <- function(b) {
     label_prefix <- paste0("sim", pad_int(b), "_")
     tbl <- fit_all_K(
-      alignment    = sim_files[b],
-      K_values     = K_values,
-      base_model   = base_model,
-      mix_type     = mix_type,
-      fixed_tree   = fixed_tree,
-      outdir       = sim_outdir,
+      alignment = sim_files[b],
+      K_values = K_values,
+      base_model = base_model,
+      mix_type = mix_type,
+      fixed_tree = fixed_tree,
+      outdir = sim_outdir,
       label_prefix = label_prefix,
-      iqtree_bin   = iqtree_bin,
-      threads      = threads,
-      timeout      = timeout
+      iqtree_bin = iqtree_bin,
+      threads = threads,
+      timeout = timeout
     )
     tbl$replicate <- b
     tbl
@@ -127,7 +146,9 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
   run_one_safe <- function(b) tryCatch(run_one(b), error = function(e) e)
 
   sim_results <- run_parallel(
-    seq_along(sim_files), run_one_safe, n_cores = n_cores
+    seq_along(sim_files),
+    run_one_safe,
+    n_cores = n_cores
   )
 
   # failed replicates come back as error conditions; drop them (with a warning)
@@ -137,9 +158,14 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
   if (any(failed)) {
     idx <- which(failed)
     warning(
-      "Bootstrap refit(s) failed for ", sum(failed), "/", length(failed),
-      " replicate(s) (dropped): ", paste(idx, collapse = ", "),
-      "\nFirst error: ", conditionMessage(sim_results[[idx[1]]])
+      "Bootstrap refit(s) failed for ",
+      sum(failed),
+      "/",
+      length(failed),
+      " replicate(s) (dropped): ",
+      paste(idx, collapse = ", "),
+      "\nFirst error: ",
+      conditionMessage(sim_results[[idx[1]]])
     )
   }
   sim_results <- sim_results[!failed]
@@ -189,12 +215,24 @@ assess_power <- function(sim_files, K_values, K_best, ic = "BIC",
 #' @param seed Optional base seed for per-replicate window tree searches.
 #' @param timeout Per-run timeout in seconds.
 #' @return List with `sim_ic` (data frame) and `power` (numeric).
-assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
-                              base_model, rate_model = NULL,
-                              unlinked = FALSE, window_method = "NJ",
-                              filter_trees = TRUE, fixed_tree = "NJ",
-                              outdir, iqtree_bin, threads,
-                              n_cores = 1, seed = NULL, timeout = Inf) {
+assess_mast_power <- function(
+  sim_files,
+  K_values,
+  K_best,
+  ic = "BIC",
+  base_model,
+  rate_model = NULL,
+  unlinked = FALSE,
+  window_method = "NJ",
+  filter_trees = TRUE,
+  fixed_tree = "NJ",
+  outdir,
+  iqtree_bin,
+  threads,
+  n_cores = 1,
+  seed = NULL,
+  timeout = Inf
+) {
   sim_outdir <- file.path(outdir, "mast_sim_fits")
   dir.create(sim_outdir, showWarnings = FALSE, recursive = TRUE)
 
@@ -203,53 +241,55 @@ assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
     dir.create(rep_dir, showWarnings = FALSE, recursive = TRUE)
 
     cand <- mast_candidates(
-      alignment     = sim_files[b],
-      K_values      = K_values,
-      base_model    = base_model,
-      rate_model    = rate_model,
-      unlinked      = unlinked,
+      alignment = sim_files[b],
+      K_values = K_values,
+      base_model = base_model,
+      rate_model = rate_model,
+      unlinked = unlinked,
       window_method = window_method,
-      filter_trees  = filter_trees,
-      outdir        = rep_dir,
-      iqtree_bin    = iqtree_bin,
-      threads       = threads,
-      timeout       = timeout,
-      seed          = if (is.null(seed)) NULL else seed + 1000L * b
+      filter_trees = filter_trees,
+      outdir = rep_dir,
+      iqtree_bin = iqtree_bin,
+      threads = threads,
+      timeout = timeout,
+      seed = if (is.null(seed)) NULL else seed + 1000L * b
     )
 
     tbl <- fit_mast_all_K(
-      alignment    = sim_files[b],
-      K_values     = cand$K_values_effective,
-      base_model   = base_model,
-      rate_model   = cand$rate_model,
-      tree_files   = cand$tree_files,
-      unlinked     = unlinked,
-      fixed_tree   = fixed_tree,
-      outdir       = rep_dir,
+      alignment = sim_files[b],
+      K_values = cand$K_values_effective,
+      base_model = base_model,
+      rate_model = cand$rate_model,
+      tree_files = cand$tree_files,
+      unlinked = unlinked,
+      fixed_tree = fixed_tree,
+      outdir = rep_dir,
       label_prefix = "fit_",
-      iqtree_bin   = iqtree_bin,
-      threads      = threads,
-      timeout      = timeout,
+      iqtree_bin = iqtree_bin,
+      threads = threads,
+      timeout = timeout,
       mast_max_fit = cand$mast_max
     )
-    tbl$replicate  <- b
+    tbl$replicate <- b
     tbl$rate_model <- cand$rate_model
     # Per-replicate audit trail: how far the candidate-tree filter cut this
     # replicate back, and whether that alone put K_best out of its reach.
-    tbl$K_max_effective    <- cand$K_max_effective
-    tbl$n_dropped          <- sum(cand$drop_counts)
-    tbl$drop_failed        <- cand$drop_counts[["failed"]]
-    tbl$drop_unparsable    <- cand$drop_counts[["unparsable"]]
-    tbl$drop_taxon_set     <- cand$drop_counts[["taxon_set"]]
+    tbl$K_max_effective <- cand$K_max_effective
+    tbl$n_dropped <- sum(cand$drop_counts)
+    tbl$drop_failed <- cand$drop_counts[["failed"]]
+    tbl$drop_unparsable <- cand$drop_counts[["unparsable"]]
+    tbl$drop_taxon_set <- cand$drop_counts[["taxon_set"]]
     tbl$drop_uninformative <- cand$drop_counts[["uninformative"]]
-    tbl$n_distinct         <- cand$n_distinct
-    tbl$below_K_best       <- cand$K_max_effective < K_best
+    tbl$n_distinct <- cand$n_distinct
+    tbl$below_K_best <- cand$K_max_effective < K_best
     tbl
   }
   run_one_safe <- function(b) tryCatch(run_one(b), error = function(e) e)
 
   sim_results <- run_parallel(
-    seq_along(sim_files), run_one_safe, n_cores = n_cores
+    seq_along(sim_files),
+    run_one_safe,
+    n_cores = n_cores
   )
 
   # Drop failed replicates (with a warning) rather than aborting the whole
@@ -258,9 +298,14 @@ assess_mast_power <- function(sim_files, K_values, K_best, ic = "BIC",
   if (any(failed)) {
     idx <- which(failed)
     warning(
-      "MAST bootstrap refit(s) failed for ", sum(failed), "/", length(failed),
-      " replicate(s) (dropped): ", paste(idx, collapse = ", "),
-      "\nFirst error: ", conditionMessage(sim_results[[idx[1]]])
+      "MAST bootstrap refit(s) failed for ",
+      sum(failed),
+      "/",
+      length(failed),
+      " replicate(s) (dropped): ",
+      paste(idx, collapse = ", "),
+      "\nFirst error: ",
+      conditionMessage(sim_results[[idx[1]]])
     )
   }
   sim_results <- sim_results[!failed]
@@ -301,9 +346,11 @@ compute_power_all_ic <- function(empirical_ic, sim_ic, K_values = NULL) {
       return(list(K_best = K_best, power = NA_real_, n_rep = 0L))
     }
     best_per_rep <- best_K_per_replicate(sim_ic, crit)
-    list(K_best = K_best,
-         power  = mean(best_per_rep == K_best, na.rm = TRUE),
-         n_rep  = sum(!is.na(best_per_rep)))
+    list(
+      K_best = K_best,
+      power = mean(best_per_rep == K_best, na.rm = TRUE),
+      n_rep = sum(!is.na(best_per_rep))
+    )
   })
   result
 }

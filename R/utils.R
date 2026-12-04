@@ -11,7 +11,9 @@
 find_iqtree <- function() {
   # Check user-set option first
   opt <- getOption("kpower.iqtree_path")
-  if (!is.null(opt) && file.exists(opt)) return(opt)
+  if (!is.null(opt) && file.exists(opt)) {
+    return(opt)
+  }
 
   # Search PATH for iqtree3, iqtree2, then iqtree
   for (bin in c("iqtree3", "iqtree2", "iqtree")) {
@@ -35,7 +37,9 @@ find_iqtree <- function() {
 #' @return Invisibly, the version string.
 #' @export
 check_iqtree <- function(iqtree_bin = NULL) {
-  if (is.null(iqtree_bin)) iqtree_bin <- find_iqtree()
+  if (is.null(iqtree_bin)) {
+    iqtree_bin <- find_iqtree()
+  }
   result <- processx::run(iqtree_bin, "--version", error_on_status = FALSE)
   version_line <- strsplit(result$stdout, "\n")[[1]][1]
   message("IQ-TREE found: ", iqtree_bin)
@@ -87,8 +91,12 @@ run_parallel <- function(X, FUN, n_cores = 1) {
 # Format an elapsed time (seconds) as a compact human-readable string,
 # e.g. 4.2s, 3m 12s, 1h 05m. Used for survey timing output.
 format_elapsed <- function(seconds) {
-  if (is.na(seconds)) return("NA")
-  if (seconds < 60) return(sprintf("%.1fs", seconds))
+  if (is.na(seconds)) {
+    return("NA")
+  }
+  if (seconds < 60) {
+    return(sprintf("%.1fs", seconds))
+  }
   if (seconds < 3600) {
     m <- floor(seconds / 60)
     s <- round(seconds - 60 * m)
@@ -137,7 +145,9 @@ pad_int <- function(i, width = 4) {
 #' @param K Integer number of mixture categories.
 #' @return Character string suitable for IQ-TREE `-m`.
 build_model_str <- function(base_model, mix_type, K) {
-  if (K == 1) return(paste0(base_model, "+FO"))
+  if (K == 1) {
+    return(paste0(base_model, "+FO"))
+  }
   paste0(base_model, "+FO", mix_type, K)
 }
 
@@ -158,7 +168,7 @@ build_mast_model_str <- function(base_model, rate_model, K, unlinked = FALSE) {
   }
   if (unlinked) {
     component <- paste0(base_model, "+FO")
-    mix_part  <- paste0("MIX{", paste(rep(component, K), collapse = ","), "}")
+    mix_part <- paste0("MIX{", paste(rep(component, K), collapse = ","), "}")
     paste0(mix_part, rate_model, "+T")
   } else {
     paste0(base_model, "+FO", rate_model, "+T")
@@ -182,12 +192,19 @@ build_mast_model_str <- function(base_model, rate_model, K, unlinked = FALSE) {
 #' @keywords internal
 draw_class_counts <- function(B, n_sites, weights, seed) {
   had_seed <- exists(".Random.seed", envir = globalenv())
-  if (had_seed) old_seed <- get(".Random.seed", envir = globalenv())
-  on.exit({
-    if (had_seed) assign(".Random.seed", old_seed, envir = globalenv())
-    else if (exists(".Random.seed", envir = globalenv()))
-      rm(".Random.seed", envir = globalenv())
-  }, add = TRUE)
+  if (had_seed) {
+    old_seed <- get(".Random.seed", envir = globalenv())
+  }
+  on.exit(
+    {
+      if (had_seed) {
+        assign(".Random.seed", old_seed, envir = globalenv())
+      } else if (exists(".Random.seed", envir = globalenv())) {
+        rm(".Random.seed", envir = globalenv())
+      }
+    },
+    add = TRUE
+  )
 
   set.seed(seed)
   stats::rmultinom(B, size = n_sites, prob = weights)

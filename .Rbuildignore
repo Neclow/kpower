@@ -1,4 +1,6 @@
+^\.github$
 ^\.claude$
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^\.pre-commit-config\.yaml$
 ^BRIEF\.md$

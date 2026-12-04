@@ -7,9 +7,9 @@
 #' @param outdir Output directory.
 #' @return Character vector of paths to the K window alignments (PHYLIP format).
 split_alignment_windows <- function(alignment, K, outdir) {
-  seqs    <- read_alignment(alignment)
+  seqs <- read_alignment(alignment)
   n_sites <- nchar(seqs[1])
-  breaks  <- round(seq(0, n_sites, length.out = K + 1))
+  breaks <- round(seq(0, n_sites, length.out = K + 1))
 
   win_dir <- file.path(outdir, "windows")
   dir.create(win_dir, showWarnings = FALSE, recursive = TRUE)
@@ -17,8 +17,8 @@ split_alignment_windows <- function(alignment, K, outdir) {
   paths <- character(K)
   for (i in seq_len(K)) {
     start <- breaks[i] + 1L
-    end   <- breaks[i + 1]
-    win   <- subset_sites(seqs, start, end)
+    end <- breaks[i + 1]
+    win <- subset_sites(seqs, start, end)
     paths[i] <- file.path(win_dir, paste0("window_", pad_int(i), ".phy"))
     write_phylip(win, paths[i])
   }
@@ -52,52 +52,97 @@ split_alignment_windows <- function(alignment, K, outdir) {
 #' A window IQ-TREE cannot analyse — too short, too gappy, non-zero exit, or a
 #' clean exit with no tree written — no longer aborts the whole alignment. It
 #' comes back with `ok = FALSE`, and `filter_candidate_trees()` drops it.
-estimate_window_trees <- function(windows, outdir, iqtree_bin, threads,
-                                  timeout, window_method = "NJ",
-                                  base_model = "GTR", seed = NULL) {
+estimate_window_trees <- function(
+  windows,
+  outdir,
+  iqtree_bin,
+  threads,
+  timeout,
+  window_method = "NJ",
+  base_model = "GTR",
+  seed = NULL
+) {
   window_method <- match.arg(window_method, c("NJ", "fast", "ML"))
   tree_dir <- file.path(outdir, "window_trees")
   dir.create(tree_dir, showWarnings = FALSE, recursive = TRUE)
 
   lapply(seq_along(windows), function(i) {
-    label  <- paste0("window_", pad_int(i))
+    label <- paste0("window_", pad_int(i))
     prefix <- make_prefix(tree_dir, label)
 
-    args <- switch(window_method,
-      NJ = c("-s", windows[i], "-m", paste0(base_model, "+R"),
-             "-t", "BIONJ", "--tree-fix",
-             "--prefix", prefix, "-T", threads, "--redo"),
-      fast = c("-s", windows[i], "-m", paste0(base_model, "+R"), "--fast",
-               "--prefix", prefix, "-T", threads, "--redo"),
-      ML   = c("-s", windows[i], "-m", paste0(base_model, "+R"),
-               "--prefix", prefix, "-T", threads, "--redo")
+    args <- switch(
+      window_method,
+      NJ = c(
+        "-s",
+        windows[i],
+        "-m",
+        paste0(base_model, "+R"),
+        "-t",
+        "BIONJ",
+        "--tree-fix",
+        "--prefix",
+        prefix,
+        "-T",
+        threads,
+        "--redo"
+      ),
+      fast = c(
+        "-s",
+        windows[i],
+        "-m",
+        paste0(base_model, "+R"),
+        "--fast",
+        "--prefix",
+        prefix,
+        "-T",
+        threads,
+        "--redo"
+      ),
+      ML = c(
+        "-s",
+        windows[i],
+        "-m",
+        paste0(base_model, "+R"),
+        "--prefix",
+        prefix,
+        "-T",
+        threads,
+        "--redo"
+      )
     )
-    if (!is.null(seed)) args <- c(args, "--seed", as.character(seed + i))
+    if (!is.null(seed)) {
+      args <- c(args, "--seed", as.character(seed + i))
+    }
 
     iqtree_file <- paste0(prefix, ".iqtree")
-    treefile    <- paste0(prefix, ".treefile")
+    treefile <- paste0(prefix, ".treefile")
 
-    attempt <- tryCatch({
-      run_iqtree(iqtree_bin, args, timeout = timeout)
-      tree <- read_first_tree(treefile)
-      if (is.na(tree))
-        stop("IQ-TREE exited cleanly but wrote no usable tree")
-      list(tree = tree, error = NA_character_)
-    }, error = function(e) {
-      list(tree = NA_character_, error = conditionMessage(e))
-    })
+    attempt <- tryCatch(
+      {
+        run_iqtree(iqtree_bin, args, timeout = timeout)
+        tree <- read_first_tree(treefile)
+        if (is.na(tree)) {
+          stop("IQ-TREE exited cleanly but wrote no usable tree")
+        }
+        list(tree = tree, error = NA_character_)
+      },
+      error = function(e) {
+        list(tree = NA_character_, error = conditionMessage(e))
+      }
+    )
 
-    if (!is.na(attempt$error))
+    if (!is.na(attempt$error)) {
       message("  Window ", i, " unusable: ", attempt$error)
+    }
 
     list(
-      window      = i,
-      treefile    = treefile,
+      window = i,
+      treefile = treefile,
       iqtree_file = iqtree_file,
-      best_model  = parse_best_model(iqtree_file),
-      tree        = attempt$tree,
-      ok          = !is.na(attempt$tree),
-      error       = attempt$error
+      best_model = parse_best_model(iqtree_file),
+      tree = attempt$tree,
+      ok = !is.na(attempt$tree),
+      error = attempt$error
     )
   })
 }
@@ -108,12 +153,17 @@ estimate_window_trees <- function(windows, outdir, iqtree_bin, threads,
 #' @return The first non-blank line, or `NA_character_` if the file is
 #'   missing, unreadable or empty.
 read_first_tree <- function(treefile) {
-  if (!file.exists(treefile)) return(NA_character_)
-  lines <- tryCatch(readLines(treefile, warn = FALSE),
-                    error = function(e) character(0))
+  if (!file.exists(treefile)) {
+    return(NA_character_)
+  }
+  lines <- tryCatch(readLines(treefile, warn = FALSE), error = function(e) {
+    character(0)
+  })
   lines <- trimws(lines)
   lines <- lines[nzchar(lines)]
-  if (length(lines) == 0) return(NA_character_)
+  if (length(lines) == 0) {
+    return(NA_character_)
+  }
   lines[1]
 }
 
@@ -122,14 +172,21 @@ read_first_tree <- function(treefile) {
 #' @param iqtree_file Path to a `.iqtree` report file.
 #' @return Best-fit model string, or NA if not found.
 parse_best_model <- function(iqtree_file) {
-  if (!file.exists(iqtree_file)) return(NA_character_)
-  lines <- tryCatch(readLines(iqtree_file, warn = FALSE),
-                    error = function(e) character(0))
+  if (!file.exists(iqtree_file)) {
+    return(NA_character_)
+  }
+  lines <- tryCatch(readLines(iqtree_file, warn = FALSE), error = function(e) {
+    character(0)
+  })
   # ModelFinder writes "Best-fit model according to ...". Fixed-model runs
   # (e.g. GTR+R with -t BIONJ) do not, but still report the model they used.
   hit <- grep("^Best-fit model according to", lines, value = TRUE)
-  if (length(hit) == 0) hit <- grep("^Model of substitution:", lines, value = TRUE)
-  if (length(hit) == 0) return(NA_character_)
+  if (length(hit) == 0) {
+    hit <- grep("^Model of substitution:", lines, value = TRUE)
+  }
+  if (length(hit) == 0) {
+    return(NA_character_)
+  }
   sub(".*:\\s+", "", hit[1])
 }
 
@@ -146,7 +203,9 @@ parse_best_model <- function(iqtree_file) {
 determine_rate_heterogeneity <- function(window_results) {
   models <- vapply(window_results, function(r) r$best_model, character(1))
   models <- models[!is.na(models)]
-  if (length(models) == 0) return("+R4")
+  if (length(models) == 0) {
+    return("+R4")
+  }
 
   # Try to extract +R{n} from each model
   r_hits <- regmatches(models, regexpr("\\+R[0-9]+", models))
@@ -156,7 +215,7 @@ determine_rate_heterogeneity <- function(window_results) {
     if (length(r_nums) > 0) {
       # Mode (most common); ties broken by taking the first
       tbl <- table(r_nums)
-      n   <- as.integer(names(tbl)[which.max(tbl)])
+      n <- as.integer(names(tbl)[which.max(tbl)])
       return(paste0("+R", n))
     }
   }
@@ -165,9 +224,9 @@ determine_rate_heterogeneity <- function(window_results) {
   g_hits <- regmatches(models, regexpr("\\+G[0-9]*", models))
   if (length(g_hits) > 0 && !all(is.na(g_hits))) {
     g_nums <- as.integer(sub("\\+G", "", g_hits))
-    g_nums[is.na(g_nums)] <- 4L  # IQ-TREE default
+    g_nums[is.na(g_nums)] <- 4L # IQ-TREE default
     tbl <- table(g_nums)
-    n   <- as.integer(names(tbl)[which.max(tbl)])
+    n <- as.integer(names(tbl)[which.max(tbl)])
     return(paste0("+G", n))
   }
 
@@ -181,10 +240,14 @@ determine_rate_heterogeneity <- function(window_results) {
 #' @param outfile Path for the combined tree file.
 #' @return `outfile` (invisibly).
 collect_candidate_trees <- function(window_results, outfile) {
-  trees <- if (is.character(window_results)) window_results
-           else vapply(window_results, function(r) r$tree, character(1))
-  if (anyNA(trees))
+  trees <- if (is.character(window_results)) {
+    window_results
+  } else {
+    vapply(window_results, function(r) r$tree, character(1))
+  }
+  if (anyNA(trees)) {
     stop("Refusing to write NA candidate trees to ", outfile)
+  }
   writeLines(trees, outfile)
   invisible(outfile)
 }
@@ -226,28 +289,48 @@ ZERO_BRANCH_TOL <- 1e-6
 #'   (the kept window results), `reasons` (per window), `counts` (named
 #'   integer vector of drop counts) and `n_distinct` (distinct topologies
 #'   among the kept trees).
-filter_candidate_trees <- function(window_results, taxa,
-                                   tol = ZERO_BRANCH_TOL) {
-  reasons <- vapply(window_results, function(r) {
-    if (!isTRUE(r$ok) || is.na(r$tree)) return("failed")
-    tr <- tryCatch(suppressWarnings(ape::read.tree(text = r$tree)),
-                   error = function(e) NULL)
-    if (is.null(tr) || is.null(tr$tip.label)) return("unparsable")
-    if (!setequal(tr$tip.label, taxa)) return("taxon_set")
-    if (is_uninformative_tree(tr, tol)) return("uninformative")
-    "kept"
-  }, character(1))
+filter_candidate_trees <- function(
+  window_results,
+  taxa,
+  tol = ZERO_BRANCH_TOL
+) {
+  reasons <- vapply(
+    window_results,
+    function(r) {
+      if (!isTRUE(r$ok) || is.na(r$tree)) {
+        return("failed")
+      }
+      tr <- tryCatch(
+        suppressWarnings(ape::read.tree(text = r$tree)),
+        error = function(e) NULL
+      )
+      if (is.null(tr) || is.null(tr$tip.label)) {
+        return("unparsable")
+      }
+      if (!setequal(tr$tip.label, taxa)) {
+        return("taxon_set")
+      }
+      if (is_uninformative_tree(tr, tol)) {
+        return("uninformative")
+      }
+      "kept"
+    },
+    character(1)
+  )
 
-  keep   <- reasons == "kept"
-  trees  <- vapply(window_results[keep], function(r) r$tree, character(1))
+  keep <- reasons == "kept"
+  trees <- vapply(window_results[keep], function(r) r$tree, character(1))
   levels <- c("failed", "unparsable", "taxon_set", "uninformative")
 
   list(
-    trees      = trees,
-    kept       = window_results[keep],
-    reasons    = reasons,
-    counts     = vapply(stats::setNames(levels, levels),
-                        function(l) sum(reasons == l), integer(1)),
+    trees = trees,
+    kept = window_results[keep],
+    reasons = reasons,
+    counts = vapply(
+      stats::setNames(levels, levels),
+      function(l) sum(reasons == l),
+      integer(1)
+    ),
     n_distinct = count_distinct_topologies(trees, tol)
   )
 }
@@ -259,8 +342,9 @@ filter_candidate_trees <- function(window_results, taxa,
 #' @return `TRUE` for a star tree (after collapsing near-zero branches).
 is_uninformative_tree <- function(tr, tol = ZERO_BRANCH_TOL) {
   tr <- tryCatch(ape::unroot(tr), error = function(e) tr)
-  if (!is.null(tr$edge.length))
+  if (!is.null(tr$edge.length)) {
     tr <- tryCatch(ape::di2multi(tr, tol = tol), error = function(e) tr)
+  }
   isTRUE(tr$Nnode <= 1L)
 }
 
@@ -275,24 +359,40 @@ is_uninformative_tree <- function(tr, tol = ZERO_BRANCH_TOL) {
 #' @return Number of distinct topologies, or `NA_integer_` if none could be
 #'   compared.
 count_distinct_topologies <- function(trees, tol = ZERO_BRANCH_TOL) {
-  if (length(trees) == 0) return(0L)
-  if (length(trees) == 1) return(1L)
+  if (length(trees) == 0) {
+    return(0L)
+  }
+  if (length(trees) == 1) {
+    return(1L)
+  }
 
-  topos <- lapply(trees, function(t) tryCatch({
-    tr <- ape::di2multi(ape::unroot(ape::read.tree(text = t)), tol = tol)
-    tr$edge.length <- NULL
-    tr
-  }, error = function(e) NULL))
+  topos <- lapply(trees, function(t) {
+    tryCatch(
+      {
+        tr <- ape::di2multi(ape::unroot(ape::read.tree(text = t)), tol = tol)
+        tr$edge.length <- NULL
+        tr
+      },
+      error = function(e) NULL
+    )
+  })
   topos <- topos[!vapply(topos, is.null, logical(1))]
-  if (length(topos) == 0) return(NA_integer_)
+  if (length(topos) == 0) {
+    return(NA_integer_)
+  }
 
   reps <- list()
   for (tr in topos) {
     dup <- FALSE
     for (rp in reps) {
-      d <- tryCatch(as.numeric(ape::dist.topo(rp, tr, method = "PH85")),
-                    error = function(e) NA_real_)
-      if (length(d) == 1 && !is.na(d) && d == 0) { dup <- TRUE; break }
+      d <- tryCatch(
+        as.numeric(ape::dist.topo(rp, tr, method = "PH85")),
+        error = function(e) NA_real_
+      )
+      if (length(d) == 1 && !is.na(d) && d == 0) {
+        dup <- TRUE
+        break
+      }
     }
     if (!dup) reps[[length(reps) + 1L]] <- tr
   }
@@ -305,7 +405,9 @@ count_distinct_topologies <- function(trees, tol = ZERO_BRANCH_TOL) {
 #' @return A string like `"1 failed, 2 taxon_set"`, or `"none"`.
 describe_drops <- function(counts) {
   counts <- counts[counts > 0]
-  if (length(counts) == 0) return("none")
+  if (length(counts) == 0) {
+    return("none")
+  }
   paste(paste(counts, names(counts)), collapse = ", ")
 }
 
@@ -359,16 +461,29 @@ build_mast_tree_files <- function(all_trees, ranked_indices, K_values, outdir) {
 #' @param timeout Timeout in seconds.
 #' @return Named list: model_string, prefix, treefile, iqtree_file, lnL, df,
 #'   AIC, AICc, BIC, tree_weights.
-fit_mast_model <- function(alignment, tree_file, model_str, outdir, label,
-                           iqtree_bin, threads, timeout) {
+fit_mast_model <- function(
+  alignment,
+  tree_file,
+  model_str,
+  outdir,
+  label,
+  iqtree_bin,
+  threads,
+  timeout
+) {
   prefix <- make_prefix(outdir, label)
 
   args <- c(
-    "-s", alignment,
-    "-m", model_str,
-    "-te", tree_file,
-    "--prefix", prefix,
-    "-T", threads,
+    "-s",
+    alignment,
+    "-m",
+    model_str,
+    "-te",
+    tree_file,
+    "--prefix",
+    prefix,
+    "-T",
+    threads,
     "-wspm",
     "--redo"
   )
@@ -376,16 +491,18 @@ fit_mast_model <- function(alignment, tree_file, model_str, outdir, label,
   run_iqtree(iqtree_bin, args, timeout = timeout)
 
   iqtree_file <- paste0(prefix, ".iqtree")
-  report      <- parse_iqtree_report(iqtree_file)
-  weights     <- parse_tree_weights(iqtree_file)
-  treefile    <- paste0(prefix, ".treefile")
+  report <- parse_iqtree_report(iqtree_file)
+  weights <- parse_tree_weights(iqtree_file)
+  treefile <- paste0(prefix, ".treefile")
 
   c(
-    list(model_string  = model_str,
-         prefix        = prefix,
-         treefile      = treefile,
-         iqtree_file   = iqtree_file,
-         tree_weights  = weights),
+    list(
+      model_string = model_str,
+      prefix = prefix,
+      treefile = treefile,
+      iqtree_file = iqtree_file,
+      tree_weights = weights
+    ),
     report
   )
 }
@@ -413,12 +530,21 @@ fit_mast_model <- function(alignment, tree_file, model_str, outdir, label,
 #' @param mast_max_fit Optional fit for `K = max(K_values)` from
 #'   `mast_candidates()`, reused instead of refitting the same model.
 #' @return Data frame with columns: K, lnL, df, AIC, AICc, BIC.
-fit_mast_all_K <- function(alignment, K_values, base_model, rate_model,
-                           tree_files, unlinked = FALSE,
-                           fixed_tree = "NJ", outdir,
-                           label_prefix = "",
-                           iqtree_bin, threads, timeout,
-                           mast_max_fit = NULL) {
+fit_mast_all_K <- function(
+  alignment,
+  K_values,
+  base_model,
+  rate_model,
+  tree_files,
+  unlinked = FALSE,
+  fixed_tree = "NJ",
+  outdir,
+  label_prefix = "",
+  iqtree_bin,
+  threads,
+  timeout,
+  mast_max_fit = NULL
+) {
   K_max <- max(K_values)
   results <- lapply(K_values, function(K) {
     label <- paste0(label_prefix, "K", K)
@@ -432,40 +558,40 @@ fit_mast_all_K <- function(alignment, K_values, base_model, rate_model,
       # Standard single-tree fit
       model_str <- build_mast_model_str(base_model, rate_model, 1, unlinked)
       fit <- fit_model(
-        alignment  = alignment,
-        K          = 1,
+        alignment = alignment,
+        K = 1,
         base_model = model_str,
-        mix_type   = "+R",       # dummy — won't be appended for K = 1
+        mix_type = "+R", # dummy — won't be appended for K = 1
         fixed_tree = fixed_tree,
-        outdir     = outdir,
-        label      = label,
+        outdir = outdir,
+        label = label,
         iqtree_bin = iqtree_bin,
-        threads    = threads,
-        timeout    = timeout
+        threads = threads,
+        timeout = timeout
       )
     } else {
       # MAST fit with top-K trees
       model_str <- build_mast_model_str(base_model, rate_model, K, unlinked)
       tf <- tree_files[[as.character(K)]]
       fit <- fit_mast_model(
-        alignment  = alignment,
-        tree_file  = tf,
-        model_str  = model_str,
-        outdir     = outdir,
-        label      = label,
+        alignment = alignment,
+        tree_file = tf,
+        model_str = model_str,
+        outdir = outdir,
+        label = label,
         iqtree_bin = iqtree_bin,
-        threads    = threads,
-        timeout    = timeout
+        threads = threads,
+        timeout = timeout
       )
     }
 
     data.frame(
-      K    = K,
-      lnL  = fit$lnL,
-      df   = fit$df,
-      AIC  = fit$AIC,
+      K = K,
+      lnL = fit$lnL,
+      df = fit$df,
+      AIC = fit$AIC,
       AICc = fit$AICc,
-      BIC  = fit$BIC,
+      BIC = fit$BIC,
       stringsAsFactors = FALSE
     )
   })
@@ -508,49 +634,82 @@ fit_mast_all_K <- function(alignment, K_values, base_model, rate_model,
 #'   tree_files, mast_max (`NULL` when fewer than two trees survive),
 #'   mast_dir, K_values_effective, K_max_effective, K_max_requested,
 #'   drop_reasons, drop_counts, n_distinct.
-mast_candidates <- function(alignment, K_values, base_model,
-                            rate_model = NULL, unlinked = FALSE,
-                            window_method = "NJ", filter_trees = TRUE,
-                            outdir, iqtree_bin, threads, timeout,
-                            seed = NULL) {
+mast_candidates <- function(
+  alignment,
+  K_values,
+  base_model,
+  rate_model = NULL,
+  unlinked = FALSE,
+  window_method = "NJ",
+  filter_trees = TRUE,
+  outdir,
+  iqtree_bin,
+  threads,
+  timeout,
+  seed = NULL
+) {
   K_max <- max(K_values)
   K_min <- min(K_values)
 
   windows <- split_alignment_windows(alignment, K_max, outdir)
   window_results <- estimate_window_trees(
-    windows, outdir, iqtree_bin, threads, timeout,
-    window_method = window_method, base_model = base_model, seed = seed
+    windows,
+    outdir,
+    iqtree_bin,
+    threads,
+    timeout,
+    window_method = window_method,
+    base_model = base_model,
+    seed = seed
   )
 
-  if (is.null(rate_model)) rate_model <- determine_rate_heterogeneity(window_results)
+  if (is.null(rate_model)) {
+    rate_model <- determine_rate_heterogeneity(window_results)
+  }
 
   if (filter_trees) {
     filt <- filter_candidate_trees(
-      window_results, taxa = names(read_alignment(alignment))
+      window_results,
+      taxa = names(read_alignment(alignment))
     )
   } else {
     bad <- !vapply(window_results, function(r) isTRUE(r$ok), logical(1))
-    if (any(bad))
-      stop("Window tree estimation failed for window(s) ",
-           paste(which(bad), collapse = ", "),
-           ". Set filter_trees = TRUE to drop unusable windows and reduce ",
-           "K_max to the survivors.")
+    if (any(bad)) {
+      stop(
+        "Window tree estimation failed for window(s) ",
+        paste(which(bad), collapse = ", "),
+        ". Set filter_trees = TRUE to drop unusable windows and reduce ",
+        "K_max to the survivors."
+      )
+    }
     filt <- list(
-      trees      = vapply(window_results, function(r) r$tree, character(1)),
-      reasons    = rep("kept", length(window_results)),
-      counts     = c(failed = 0L, unparsable = 0L, taxon_set = 0L,
-                     uninformative = 0L),
+      trees = vapply(window_results, function(r) r$tree, character(1)),
+      reasons = rep("kept", length(window_results)),
+      counts = c(
+        failed = 0L,
+        unparsable = 0L,
+        taxon_set = 0L,
+        uninformative = 0L
+      ),
       n_distinct = NA_integer_
     )
   }
 
-  all_trees       <- filt$trees
+  all_trees <- filt$trees
   K_max_effective <- length(all_trees)
 
-  if (K_max_effective < K_max)
-    message("  Candidate trees: ", K_max_effective, " of ", K_max,
-            " usable (dropped ", describe_drops(filt$counts),
-            "); K_max reduced to ", max(K_max_effective, 1L))
+  if (K_max_effective < K_max) {
+    message(
+      "  Candidate trees: ",
+      K_max_effective,
+      " of ",
+      K_max,
+      " usable (dropped ",
+      describe_drops(filt$counts),
+      "); K_max reduced to ",
+      max(K_max_effective, 1L)
+    )
+  }
 
   mast_dir <- file.path(outdir, "mast_fits")
   dir.create(mast_dir, showWarnings = FALSE, recursive = TRUE)
@@ -558,68 +717,92 @@ mast_candidates <- function(alignment, K_values, base_model,
   # Fewer than two usable trees leaves no mixture to fit: the alignment gets
   # the single-tree K = 1 fit and nothing else.
   if (K_max_effective < 2) {
-    if (K_max >= 2)
-      warning("Only ", K_max_effective, " usable candidate tree(s) for ",
-              alignment, "; fitting K = 1 only.")
+    if (K_max >= 2) {
+      warning(
+        "Only ",
+        K_max_effective,
+        " usable candidate tree(s) for ",
+        alignment,
+        "; fitting K = 1 only."
+      )
+    }
     return(list(
-      rate_model         = rate_model,
-      all_trees          = all_trees,
-      ranked             = integer(0),
-      tree_files         = list(),
-      mast_max           = NULL,
-      mast_dir           = mast_dir,
+      rate_model = rate_model,
+      all_trees = all_trees,
+      ranked = integer(0),
+      tree_files = list(),
+      mast_max = NULL,
+      mast_dir = mast_dir,
       K_values_effective = 1L,
-      K_max_effective    = K_max_effective,
-      K_max_requested    = K_max,
-      drop_reasons       = filt$reasons,
-      drop_counts        = filt$counts,
-      n_distinct         = filt$n_distinct
+      K_max_effective = K_max_effective,
+      K_max_requested = K_max,
+      drop_reasons = filt$reasons,
+      drop_counts = filt$counts,
+      n_distinct = filt$n_distinct
     ))
   }
 
   K_values_effective <- K_values[K_values <= K_max_effective]
-  if (length(K_values_effective) == 0) K_values_effective <- K_max_effective
+  if (length(K_values_effective) == 0) {
+    K_values_effective <- K_max_effective
+  }
 
   tree_file <- collect_candidate_trees(
-    all_trees, file.path(outdir, "candidate_trees.newick")
+    all_trees,
+    file.path(outdir, "candidate_trees.newick")
   )
 
   mast_max <- fit_mast_model(
-    alignment  = alignment,
-    tree_file  = tree_file,
-    model_str  = build_mast_model_str(base_model, rate_model,
-                                      K_max_effective, unlinked),
-    outdir     = mast_dir,
-    label      = paste0("mast_K", K_max_effective),
+    alignment = alignment,
+    tree_file = tree_file,
+    model_str = build_mast_model_str(
+      base_model,
+      rate_model,
+      K_max_effective,
+      unlinked
+    ),
+    outdir = mast_dir,
+    label = paste0("mast_K", K_max_effective),
     iqtree_bin = iqtree_bin,
-    threads    = threads,
-    timeout    = timeout
+    threads = threads,
+    timeout = timeout
   )
 
   # A NULL/short weight vector used to slip through as order(NULL) ==
   # integer(0), which writes literal NA lines into the tree files. Error here
   # instead of corrupting every downstream fit.
-  if (length(mast_max$tree_weights) != K_max_effective ||
-      anyNA(mast_max$tree_weights))
-    stop("Could not parse ", K_max_effective, " MAST tree weights from ",
-         mast_max$iqtree_file)
+  if (
+    length(mast_max$tree_weights) != K_max_effective ||
+      anyNA(mast_max$tree_weights)
+  ) {
+    stop(
+      "Could not parse ",
+      K_max_effective,
+      " MAST tree weights from ",
+      mast_max$iqtree_file
+    )
+  }
 
   ranked <- rank_trees_by_weight(mast_max$tree_weights)
 
   list(
-    rate_model         = rate_model,
-    all_trees          = all_trees,
-    ranked             = ranked,
-    tree_files         = build_mast_tree_files(all_trees, ranked,
-                                               K_values_effective, outdir),
-    mast_max           = mast_max,
-    mast_dir           = mast_dir,
+    rate_model = rate_model,
+    all_trees = all_trees,
+    ranked = ranked,
+    tree_files = build_mast_tree_files(
+      all_trees,
+      ranked,
+      K_values_effective,
+      outdir
+    ),
+    mast_max = mast_max,
+    mast_dir = mast_dir,
     K_values_effective = K_values_effective,
-    K_max_effective    = K_max_effective,
-    K_max_requested    = K_max,
-    drop_reasons       = filt$reasons,
-    drop_counts        = filt$counts,
-    n_distinct         = filt$n_distinct
+    K_max_effective = K_max_effective,
+    K_max_requested = K_max,
+    drop_reasons = filt$reasons,
+    drop_counts = filt$counts,
+    n_distinct = filt$n_distinct
   )
 }
 
@@ -637,6 +820,6 @@ resolve_tree_search <- function(tree_search = "NJ") {
   tree_search <- match.arg(tree_search, c("NJ", "fast", "ML"))
   list(
     window_method = tree_search,
-    fixed_tree    = switch(tree_search, NJ = "NJ", fast = NULL, ML = "ML")
+    fixed_tree = switch(tree_search, NJ = "NJ", fast = NULL, ML = "ML")
   )
 }

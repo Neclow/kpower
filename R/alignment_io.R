@@ -7,17 +7,21 @@
 read_fasta <- function(path) {
   lines <- readLines(path)
   headers <- which(startsWith(lines, ">"))
-  if (length(headers) == 0) stop("No FASTA headers found in: ", path)
+  if (length(headers) == 0) {
+    stop("No FASTA headers found in: ", path)
+  }
 
   taxa <- sub("^>\\s*", "", lines[headers])
-  taxa <- sub("\\s+.*", "", taxa)  # first word only
+  taxa <- sub("\\s+.*", "", taxa) # first word only
 
   seqs <- character(length(headers))
   for (i in seq_along(headers)) {
     start <- headers[i] + 1
-    end   <- if (i < length(headers)) headers[i + 1] - 1 else length(lines)
-    seqs[i] <- paste(lines[start:end][nzchar(trimws(lines[start:end]))],
-                     collapse = "")
+    end <- if (i < length(headers)) headers[i + 1] - 1 else length(lines)
+    seqs[i] <- paste(
+      lines[start:end][nzchar(trimws(lines[start:end]))],
+      collapse = ""
+    )
   }
   names(seqs) <- taxa
   seqs
@@ -31,8 +35,8 @@ read_phylip <- function(path) {
   lines <- readLines(path)
   nonempty <- lines[nzchar(trimws(lines))]
   header <- trimws(nonempty[1])
-  parts  <- strsplit(header, "\\s+")[[1]]
-  ntaxa  <- as.integer(parts[1])
+  parts <- strsplit(header, "\\s+")[[1]]
+  ntaxa <- as.integer(parts[1])
 
   data_lines <- nonempty[-1]
   if (length(data_lines) < ntaxa) {
@@ -42,7 +46,7 @@ read_phylip <- function(path) {
   taxa <- character(ntaxa)
   seqs <- character(ntaxa)
   for (i in seq_len(ntaxa)) {
-    parts   <- strsplit(trimws(data_lines[i]), "\\s+", perl = TRUE)[[1]]
+    parts <- strsplit(trimws(data_lines[i]), "\\s+", perl = TRUE)[[1]]
     taxa[i] <- parts[1]
     seqs[i] <- paste(parts[-1], collapse = "")
   }
@@ -67,9 +71,9 @@ read_alignment <- function(path) {
 #' @param seqs Named character vector (names = taxa, values = sequences).
 #' @param path Output file path.
 write_phylip <- function(seqs, path) {
-  ntaxa  <- length(seqs)
+  ntaxa <- length(seqs)
   nsites <- nchar(seqs[1])
-  out    <- character(ntaxa + 1)
+  out <- character(ntaxa + 1)
   out[1] <- paste(ntaxa, nsites)
   for (i in seq_along(seqs)) {
     out[i + 1] <- paste(names(seqs)[i], seqs[i])
@@ -84,8 +88,12 @@ write_phylip <- function(seqs, path) {
 #' @param end Last site (inclusive).
 #' @return Named character vector with the sub-sequences.
 subset_sites <- function(seqs, start, end) {
-  vapply(seqs, function(s) substr(s, start, end), character(1),
-         USE.NAMES = TRUE)
+  vapply(
+    seqs,
+    function(s) substr(s, start, end),
+    character(1),
+    USE.NAMES = TRUE
+  )
 }
 
 #' Concatenate multiple alignments by sites
@@ -95,7 +103,7 @@ subset_sites <- function(seqs, start, end) {
 #' @param aln_list List of named character vectors (each an alignment).
 #' @return Named character vector of the concatenated alignment.
 concatenate_alignments <- function(aln_list) {
-  taxa   <- names(aln_list[[1]])
+  taxa <- names(aln_list[[1]])
   result <- rep("", length(taxa))
   names(result) <- taxa
   for (aln in aln_list) {
