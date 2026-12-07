@@ -1,5 +1,7 @@
 # kpower
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24933937.svg)](https://doi.org/10.5281/zenodo.24933937)
+
 **kpower** is an R package for assessing the statistical power of a sequence alignment to discriminate among
 phylogenetic mixture models with different numbers of categories (K).
 
