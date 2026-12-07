@@ -24,3 +24,11 @@ NAMESPACE.bak
 # OS
 .DS_Store
 Thumbs.db
+
+# Other
+tmp/
+manuscript/
+
+# CLAUDE
+.claude/
+CLAUDE.md
