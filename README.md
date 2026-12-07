@@ -29,12 +29,13 @@ criterion.
 ## Installation
 
 ```r
-# Install from GitHub (once the repository is public)
+# Install the development version from GitHub
 # install.packages("remotes")
-remotes::install_github("duchenelab/kpower")
+remotes::install_github("duchene/kpower")
 
-# Or install locally from source
-install.packages("path/to/kpower", repos = NULL, type = "source")
+# Or install a release: download kpower_<version>.tar.gz from
+# https://github.com/duchene/kpower/releases, then
+install.packages("path/to/kpower_<version>.tar.gz", repos = NULL, type = "source")
 ```
 
 ## Quick start
